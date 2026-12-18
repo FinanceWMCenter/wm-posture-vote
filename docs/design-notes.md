@@ -52,6 +52,14 @@ Tumpukan font bawaan perangkat (`--font-sans`), sama dengan sistem asli. Instrum
 - Reveal: QR memudar, kotak hasil (persen besar warna slot + jumlah suara) muncul di tempat yang sama; bar tarik-tambang dua warna; kartu pemenang diberi garis warna slot + sedikit membesar, kartu kalah diredupkan. Seri/nol suara tanpa highlight.
 - Reduced motion: tanpa transisi/pulse/kedip; angka akhir langsung tampil.
 
+## Ilustrasi postur (P5, AL-0014)
+- Figur **berdiri, tampak samping**, SVG buatan sendiri (`src/figure/`). Kiri menghadap kanan, kanan dicerminkan → keduanya menghadap ke tengah.
+- Warna hanya token: badan `--viz-ink`, lengan sedikit lebih redup, mata `--card`, bayangan lantai `--viz-grid`; **tulang belakang** = titik-titik warna slot (`--viz-1`/`--viz-2`) di tepi punggung; **area pegal** = lingkaran blur warna slot di punggung bawah, opasitas naik mengikuti kedalaman pose.
+- Tulang belakang & area pegal digambar di atas lengan (gaya diagram) agar pesan utamanya tidak tertutup.
+- Garis tebal & ujung bulat agar terbaca dari jauh. Pose disetel di `src/figure/posture.config.ts`.
+- Penyetelan dari target awal PRD §8: `bungkuk` dada ±46° (sesuai target ±45°); `belakang` dada ±32° (target awal ±20° kurang terbaca di layar), panggul maju 12 unit, kepala mengimbangi.
+- Reveal: figur pemenang terus beranimasi, yang kalah berdiri tegak dan sedikit redup; seri/nol → keduanya beranimasi.
+
 ## Deviasi sadar dari Design Kit
 - Design Kit untuk aplikasi kerja menyebut "tanpa ilustrasi besar dan animasi berlebihan". Layar live adalah tampilan acara, dan PRD meminta ilustrasi postur serta animasi reveal. Kompromi: hanya dua warna merek, gerak singkat, tanpa gradien mencolok, dan `prefers-reduced-motion` mematikan animasi.
 - Teks UI tanpa emoji (sesuai Design Kit §3).

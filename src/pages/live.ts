@@ -2,6 +2,7 @@
 // Acuan: PRD §7, Data-model.md §5–6. Teks dari DB selalu lewat textContent (h()).
 import './common';
 import '../styles/live.css';
+import { createFigure, createFigureLoop, type Figure, type FigureLoop } from '../figure/figure';
 import { isConfigured } from '../lib/config';
 import { h, isPlaceholder } from '../lib/dom';
 import { subscribeLive, type LiveMode } from '../lib/live';
@@ -45,6 +46,7 @@ interface SideRefs {
 }
 interface Refs {
   sides: [SideRefs, SideRefs];
+  figures: FigureLoop;
   badge: HTMLElement;
   badgeText: HTMLElement;
   headline: HTMLElement;
@@ -58,10 +60,14 @@ interface Refs {
   fsBtn: HTMLButtonElement;
 }
 
-function buildSide(option: VoteOption, slot: 1 | 2): { el: HTMLElement; qr: HTMLElement; pct: HTMLElement; count: HTMLElement } {
+function buildSide(
+  option: VoteOption,
+  slot: 1 | 2,
+): { el: HTMLElement; qr: HTMLElement; pct: HTMLElement; count: HTMLElement; figure: Figure } {
   const qr = h('div', { class: 'live-qr', role: 'img', 'aria-label': `QR untuk memilih: ${option.label}` });
   const pct = h('span', { class: 'live-result-pct' }, '0%');
   const count = h('span', { class: 'live-result-count' }, '0 suara');
+  const figure = createFigure(option.key, slot === 2);
   const el = h(
     'section',
     { class: 'live-side', 'data-slot': String(slot), 'data-key': option.key },
@@ -73,10 +79,10 @@ function buildSide(option: VoteOption, slot: 1 | 2): { el: HTMLElement; qr: HTML
       h('div', { class: 'live-qr-tile' }, qr),
       h('div', { class: 'live-result', 'aria-live': 'polite' }, pct, count),
     ),
-    // Ruang ilustrasi postur, diisi P5 (src/figure/).
-    h('div', { class: 'live-figure', 'data-figure': option.key, 'aria-hidden': 'true' }),
+    // Ilustrasi postur (P5). Figur kanan dicerminkan agar keduanya menghadap ke tengah.
+    h('div', { class: 'live-figure', 'data-figure': option.key, 'aria-hidden': 'true' }, figure.svg),
   );
-  return { el, qr, pct, count };
+  return { el, qr, pct, count, figure };
 }
 
 function buildLayout(data: SessionWithOptions): Refs {
@@ -125,6 +131,7 @@ function buildLayout(data: SessionWithOptions): Refs {
   renderQr(s2.qr, voteUrl(location.origin, BASE, session.slug, o2.key), logo);
 
   return {
+    figures: createFigureLoop([s1.figure, s2.figure], prefersReducedMotion),
     sides: [
       { option: o1, root: s1.el, pct: s1.pct, count: s1.count, bar: bar1 },
       { option: o2, root: s2.el, pct: s2.pct, count: s2.count, bar: bar2 },
@@ -293,11 +300,15 @@ async function reveal() {
         h('span', { class: 'live-winner-eyebrow' }, 'Pilihan terbanyak'),
         h('span', {}, byKey.get(win)?.label ?? ''),
       );
-    // Hook untuk P5 (ilustrasi sisi pemenang beranimasi).
     body.dataset.winner = win ?? '';
+    // Ilustrasi: pemenang terus memperagakan posenya, yang kalah berdiri tegak. Seri/nol → keduanya bergerak.
+    if (win !== null) {
+      refs.figures.setModes(Object.fromEntries(refs.sides.map((sd) => [sd.option.key, sd.option.key === win ? 'loop' : 'neutral'])));
+    }
   };
   revealCancels.push(() => {
     delete body.dataset.winner;
+    refs.figures.setModes({});
   });
 }
 

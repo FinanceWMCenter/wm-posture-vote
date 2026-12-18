@@ -125,13 +125,50 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Ruang ilustrasi postur (diisi P5). */
+/* Ilustrasi postur (P5, src/figure/). Warna figur dari token: badan --viz-ink, tulang belakang & area pegal = warna slot. */
 .live-figure {
+    position: relative;
     width: 100%;
     min-height: 0;
-    flex: 1 1 auto;
-    border: 1px dashed var(--border);
-    border-radius: var(--radius-xl);
+}
+.live-figure > .fig {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.fig-body {
+    fill: none;
+    stroke: var(--viz-ink);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.fig-arm {
+    stroke: color-mix(in srgb, var(--viz-ink) 82%, var(--card));
+}
+.fig-head {
+    fill: var(--viz-ink);
+}
+.fig-eye {
+    fill: var(--card);
+}
+.fig-ground {
+    fill: var(--viz-grid);
+}
+.fig-spine {
+    fill: none;
+    stroke: var(--slot);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 0 10;
+}
+.fig-strain {
+    fill: var(--slot);
+    opacity: 0;
+    filter: blur(6px);
+}
+.live-side.is-loser .fig {
+    opacity: 0.7;
 }
 
 /* ---------- Tengah ---------- */

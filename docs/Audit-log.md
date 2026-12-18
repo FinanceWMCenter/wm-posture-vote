@@ -90,6 +90,30 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0014 — 2026-12-18 — [FEAT] P5 Ilustrasi postur 2D (figur berdiri); gate P5 LULUS (uji jarak jauh di P7)
+- Jenis: FEAT / DOC
+- Fase/ID rencana: P5
+- File disentuh: src/figure/posture.config.ts, src/figure/kinematics.ts (+test), src/figure/figure.ts (+test), src/pages/live.ts (pasang figur + mode saat reveal), src/styles/live.css (gaya figur, placeholder dihapus), scripts/e2e-live.mjs (L21, L11b, L17b; L17 menunggu ≤ 500 ms), README.md, docs/design-notes.md, docs/implementation_plan.md, Audit-log
+- Ringkasan:
+  - Figur SVG tampak samping, berdiri: kaki (IK dua tulang, telapak tetap), tulang belakang pelvis → lumbar → thoracic → leher → kepala (sudut relatif), lengan mengikuti gravitasi. Kiri `bungkuk`, kanan `belakang` (dicerminkan, menghadap ke tengah).
+  - Tulang belakang = titik warna slot di tepi punggung; area pegal = lingkaran blur di punggung bawah, opasitas mengikuti kedalaman pose.
+  - Satu loop rAF untuk kedua figur: tegak 0,7 dtk → pose 1,3 dtk → tahan 1,8 dtk → tegak 1,3 dtk. DOM hanya disentuh bila progres berubah. Berhenti saat tab tersembunyi dan saat tidak ada figur yang perlu bergerak.
+  - Reveal: pemenang tetap beranimasi, yang kalah tegak & redup; seri/nol → keduanya beranimasi; dibuka lagi → semua kembali beranimasi.
+  - Reduced motion: tanpa animasi, figur diam di pose penuh (makna tetap terlihat).
+  - Pose disetel: `bungkuk` dada 46°; `belakang` dada −32° (target awal PRD −20° kurang terbaca), panggul maju 12. Lihat design-notes.
+- Alasan: gate P5; keputusan user figur berdiri (AL-0010).
+- Dampak ke fitur lain / risiko regresi: hanya layar live (JS 281 KB / 77,0 KB gzip, +2,2 KB gzip). Halaman vote tidak berubah (2,43 KB gzip).
+- Tes dijalankan & hasil:
+  - `typecheck`/`build` lulus (R-19). Unit **57/57** (baru: kinematics 9 — panjang tulang terjaga, telapak tetap, dalam viewBox, sudut bungkuk/belakang sesuai rentang, siklus mulus tanpa lompatan > 0,05/frame; figure loop 5 — reduced motion tanpa rAF, berhenti saat hidden, pemenang/yang kalah, stop melepas listener).
+  - E2E layar live **28/28** (×5): L21 2 figur beranimasi selama open; L11b reveal → pemenang bergerak, yang kalah diam; L17b reduced motion → figur diam. Satu kegagalan acak L17 (jendela tetap 150 ms terlalu sempit) → kini menunggu angka akhir ≤ 500 ms (tetap jauh di bawah animasi 1,2 dtk).
+  - **R-13**: 60 fps normal dan 60 fps dengan CPU diperlambat 4× (Edge headless 1920×1080, Realtime tersambung).
+  - **R-14** soak 10 menit: heap 1,6 → 2,5 MB di menit pertama (inisialisasi Realtime), lalu datar 2,59 MB selama 9 menit; nodes 1919→1920 tetap; listener 23→41 di menit pertama lalu tetap. Tidak ada leak.
+  - Pengukuran fps terakhir soak pertama = 1 fps → diselidiki dengan soak kedua 12 menit tanpa pemaksaan GC/throttling: **60 fps setiap menit**, figur bergerak, tab terlihat, Realtime tersambung, kursor tersembunyi. Disimpulkan artefak alat ukur (HeapProfiler.collectGarbage + throttling CDP berulang), bukan perilaku halaman.
+  - Screenshot pose (statis & animasi, zoom) diperiksa: bungkuk & condong jelas; tulang belakang tidak tertutup lengan.
+  - Belum: "jelas dari jauh" dan fps di laptop/proyektor acara (P7).
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: P6 admin (buka/tutup, reset + HP boleh vote lagi setelah reset sesi test, simulasi, angka). Sesi test ±40 suara uji.
+
 ### AL-0013 — 2026-12-18 — [DB] Migration 0005: teks pertanyaan voting
 - Jenis: DB / DOC
 - Fase/ID rencana: P5 (bagian 1) / Materi

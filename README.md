@@ -40,6 +40,7 @@ Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.h
 - QR berisi alamat halaman live itu sendiri (origin + base). Jadi QR baru benar untuk HP setelah layar dibuka dari alamat GitHub Pages. Saat dev di `localhost`, QR menunjuk ke localhost (tidak bisa dibuka HP); untuk uji HP di jaringan lokal jalankan `npm run dev -- --host` lalu buka layar lewat IP laptop.
 - Layar mencegah laptop tidur (Wake Lock) bila browser mendukung; tetap matikan sleep/screensaver di laptop acara.
 - Sesi uji menampilkan penanda **SESI TEST** di pojok kiri bawah.
+- Ilustrasi postur: sudut pose disetel di `src/figure/posture.config.ts` (komentar di file menjelaskan konvensi sudut).
 
 ## Struktur repo
 ```

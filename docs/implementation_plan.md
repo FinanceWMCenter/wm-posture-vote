@@ -43,6 +43,7 @@ Kerjakan **berurutan**. Tiap fase punya *gate*: jangan lanjut sebelum lulus. Set
 **Gate**: vote dari HP → total di layar naik < 2 dtk; selama open tidak ada angka per opsi di layar/network; tutup → reveal benar; QR terbaca dari ±5 m (uji nyata, kedua QR); simulasi burst tidak patah.
 
 ## P5 — Ilustrasi postur 2D
+**Status: SELESAI (AL-0014)** — figur berdiri; uji "jelas dari jauh" & fps di laptop acara masuk checklist P7.
 **Tugas**: figur SVG berhirarki segmen; `src/figure/posture.config.ts` (netral/bungkuk/belakang, derajat); loop netral→pose→netral dengan easing; highlight sisi pemenang saat reveal; pause saat tab hidden; `prefers-reduced-motion` → statis.
 **Gate**: pose jelas dari jauh; animasi mulus (≥ 45 fps) di laptop acara; tidak ada leak timer/listener 10 menit.
 

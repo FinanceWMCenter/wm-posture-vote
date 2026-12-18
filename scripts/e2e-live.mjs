@@ -55,6 +55,10 @@ const q = (sel, prop = 'textContent') => evaluate(`document.querySelector(${JSON
 const dump = () => evaluate(`(async () => JSON.stringify({ status: document.body.dataset.status, revealed: document.body.classList.contains('is-revealed'), winner: document.querySelector('.live-winner')?.textContent, headline: document.querySelector('.live-headline')?.textContent, conn: document.querySelector('.live-conn')?.textContent, vis: document.visibilityState, focus: document.hasFocus(), raf: await Promise.race([new Promise(r => requestAnimationFrame(() => r('ok'))), new Promise(r => setTimeout(() => r('STALL>1s'), 1000))]) }))()`);
 const sideTexts = () => evaluate(`[...document.querySelectorAll('.live-side')].map(s => ({ cls: s.className, pct: s.querySelector('.live-result-pct').textContent, count: s.querySelector('.live-result-count').textContent, bar: document.querySelector('.live-bar-seg[data-slot="' + s.dataset.slot + '"]').style.width }))`);
 
+const figD = () => evaluate(`[...document.querySelectorAll('.live-side')].map(s => s.querySelector('.fig path.fig-body:nth-of-type(3)')?.getAttribute('d') ?? '')`);
+/** [kiri bergerak?, kanan bergerak?] dalam jeda ms. */
+const figMoving = async (ms = 700) => { const a = await figD(); await sleep(ms); const b = await figD(); return a.map((d, i) => d !== b[i]); };
+
 let pass = 0, fail = 0;
 const check = (id, name, ok, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${id} ${name}${!ok ? ` — ${detail}` : ''}`); };
 
@@ -90,6 +94,7 @@ check('L7', 'hasil tersembunyi (is-revealed tidak ada, opacity hasil 0)', (await
 check('L7b', 'selama open bar & teks pemenang tidak tampil (display none)', await evaluate(`getComputedStyle(document.querySelector('.live-bar')).display === 'none' && getComputedStyle(document.querySelector('.live-winner')).display === 'none'`));
 const qrTops = await evaluate(`[...document.querySelectorAll('.live-qr-tile')].map(e => Math.round(e.getBoundingClientRect().top))`);
 check('L7c', 'QR kiri & kanan sejajar', Math.abs(qrTops[0] - qrTops[1]) <= 1, JSON.stringify(qrTops));
+check('L21', 'ilustrasi: 2 figur SVG, beranimasi selama open (R-13)', (await evaluate(`document.querySelectorAll('.live-figure > svg.fig').length`)) === 2 && (await figMoving(1500)).every(Boolean));
 await sleep(800);
 await shot('L-01-open-1920x1080');
 for (const [i, slot] of [[1, '1'], [2, '2']]) {
@@ -152,6 +157,9 @@ check('L9', 'closed → reveal 60%/40%, bar 60%/40%, hitungan 120/80', revealed 
 check('L10', 'angka tumbuh dari 0 (nilai tengah < akhir)', Number(mid[0].pct.replace('%', '')) < 60, JSON.stringify(mid));
 check('L11', 'pemenang di-highlight + teks', fin[0].cls.includes('is-winner') && fin[1].cls.includes('is-loser') && (await q('.live-winner-eyebrow')) === 'Pilihan terbanyak' && (await q('.live-winner span:last-child')) === 'Saat badan membungkuk', await q('.live-winner'));
 check('L12', 'badge "Voting ditutup", QR memudar', (await q('.live-badge span:last-child')) === 'Voting ditutup' && (await evaluate(`getComputedStyle(document.querySelector('.live-qr-tile')).opacity`)) === '0');
+await sleep(200);
+const mv = await figMoving(900);
+check('L11b', 'reveal: figur pemenang (kiri) bergerak, yang kalah diam tegak', mv[0] && !mv[1], JSON.stringify(mv));
 await shot('L-02-reveal-60-40');
 
 // Dibuka lagi → hasil tersembunyi lagi (R-10)
@@ -190,9 +198,12 @@ await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-m
 fakeRows = rows(30, 70);
 fakeStatus = 'closed';
 await waitFor(`document.body.classList.contains('is-revealed')`, 8000);
-await sleep(150); // reduced motion: angka akhir harus sudah tampil tanpa menunggu animasi 1,2 dtk
+// Reduced motion: angka akhir harus tampil ≤ 500 ms setelah reveal (animasi normal 1,2 dtk).
+await waitFor(`document.querySelector('.live-side[data-slot="2"] .live-result-pct')?.textContent === '70%'`, 500);
 const rm = await sideTexts();
 check('L17', 'reduced motion → 30%/70% langsung, pemenang kanan', rm[0].pct === '30%' && rm[1].pct === '70%' && rm[1].cls.includes('is-winner'), JSON.stringify(rm) + ' ' + (await dump()));
+const mvr = await figMoving(900);
+check('L17b', 'reduced motion → figur diam (tanpa animasi)', !mvr[0] && !mvr[1], JSON.stringify(mvr));
 await send('Emulation.setEmulatedMedia', { features: [] });
 
 // Rasio layar: tanpa scroll, QR ≥ 28% tinggi layar (PRD §7)
