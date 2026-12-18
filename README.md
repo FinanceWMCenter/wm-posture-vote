@@ -10,7 +10,7 @@ Voting sederhana via scan QR dengan layar live (total suara real-time, reveal ha
 | Admin | `/admin.html` (jangan dibagikan) | Panitia |
 
 ## Setup
-1. **Supabase**: buat project → jalankan migration `0001`–`0004` (lihat `docs/Migration.md`) → set passphrase admin di SQL editor. (Tidak perlu Anonymous sign-in / rate limit.)
+1. **Supabase**: buat project → jalankan migration `0001`–`0006` (lihat `docs/Migration.md`) → set passphrase admin di SQL editor. (Tidak perlu Anonymous sign-in / rate limit.)
 2. **Env lokal**: salin `.env.example` ke `.env`
    ```
    VITE_SUPABASE_URL=...
@@ -31,6 +31,7 @@ npm run test:smoke  # smoke keamanan dari klien nyata (butuh .env); aman saat ac
 npm run test:smoke -- --write   # + 1 suara uji ke sesi test & ukur latensi Realtime
 npm run test:e2e:vote           # E2E halaman vote di Edge headless (npm run dev harus jalan; +2 suara uji)
 npm run test:e2e:live           # E2E layar live: realtime, reveal (respons tiruan), rasio layar (npm run dev; +1 suara uji)
+npm run test:e2e:admin          # E2E admin: passphrase salah (server nyata) + alur admin dengan RPC tiruan (npm run dev; DB tidak berubah)
 ```
 Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.html untuk semua path (dugaan: spasi di nama folder; belum dipastikan), padahal isi `dist/` benar. Untuk cek tampilan lokal, pakai `npm run dev`.
 
@@ -56,6 +57,14 @@ Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.h
 │  └─ styles/tokens.css
 └─ .github/workflows/deploy.yml
 ```
+
+## Halaman admin
+Buka `/admin.html`, masukkan passphrase (hanya disimpan selama tab terbuka; muat ulang = masuk lagi).
+- **Tab sesi**: Sesi TEST (uji coba) dan Sesi ACARA. Pilihan tab tersimpan di URL (`?s=…`).
+- **Hasil sementara**: jumlah per pilihan, persen, dan total, diperbarui otomatis tiap 2 detik. Hanya di admin; layar besar tetap hanya menampilkan total sampai voting ditutup.
+- **Voting**: Buka / Tutup & tampilkan hasil / Buka lagi (selalu konfirmasi dua langkah). Tautan "Buka layar besar".
+- **Simulasi** (sesi test saja): tambah 1–500 suara palsu ke satu pilihan.
+- **Reset suara**: ketik slug sesi untuk konfirmasi. Sesi acara yang sedang terbuka tidak bisa di-reset (tutup dulu). Setelah reset, HP peserta bisa memilih lagi.
 
 ## Checklist hari-H
 - [ ] H-1: buka dashboard Supabase (cegah project ter-pause), cek `wm-posture-live` ada dan status `draft`.

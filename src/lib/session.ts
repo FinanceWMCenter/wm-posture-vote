@@ -21,6 +21,18 @@ export async function fetchSession(slug: string): Promise<SessionWithOptions | n
   return { session, options: [...vote_options].sort((a, b) => a.sort_order - b.sort_order) };
 }
 
+/** Semua sesi + opsi (halaman admin). Sesi test lebih dulu. */
+export async function fetchAllSessions(): Promise<SessionWithOptions[]> {
+  const q =
+    `select=${SESSION_COLS},vote_options(${OPTION_COLS})` +
+    `&order=is_test.desc,slug.asc&vote_options.order=sort_order.asc`;
+  const rows = await restGet<Row[]>('vote_sessions', q);
+  return rows.map(({ vote_options, ...session }) => ({
+    session,
+    options: [...vote_options].sort((a, b) => a.sort_order - b.sort_order),
+  }));
+}
+
 /** Status + total terkini (untuk polling layar live). */
 export async function fetchLiveState(sessionId: string): Promise<LiveSessionState | null> {
   const rows = await restGet<LiveSessionState[]>(

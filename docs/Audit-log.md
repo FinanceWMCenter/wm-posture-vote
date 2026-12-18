@@ -99,6 +99,17 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0018 — 2026-12-18 — [FEAT] P6 Halaman admin: login, angka per opsi live, buka/tutup, simulasi, reset
+- Jenis: FEAT
+- Fase/ID rencana: P6
+- File disentuh: admin.html, src/pages/admin.ts, src/styles/admin.css (baru), src/lib/admin.ts (+ admin.test.ts, baru), src/lib/session.ts (`fetchAllSessions`, tambahan saja), scripts/e2e-admin.mjs (baru), package.json (`test:e2e:admin`), README (bagian Halaman admin, migration 0001–0006), docs/design-notes.md, docs/implementation_plan.md, Audit-log
+- Ringkasan: `/admin.html` (link terpisah, tidak dibagikan). Login passphrase (`admin_login_check`); passphrase hanya di variabel memori. Tab Sesi TEST / Sesi ACARA (pilihan di `?s=`). **Hasil sementara per opsi** (jumlah, persen, unggul, total) lewat `admin_get_results` dipoll tiap 2 dtk (berhenti saat tab tersembunyi; satu timer, generasi poll mencegah balasan basi). Status Buka / Tutup & tampilkan hasil / Buka lagi dengan konfirmasi dua langkah; status yang diubah dari admin lain ikut terbarui. Simulasi 1–500 (sesi test saja). Reset dengan mengetik slug; dikunci untuk sesi acara yang open (sama dengan aturan server). 403/28000 di tengah jalan → kembali ke login. Tidak ada migration (RPC sudah ada sejak 0002/0006).
+- Alasan: P6 + permintaan user: admin harus bisa melihat update jumlah pemilih per opsi, di link berbeda dari layar besar.
+- Dampak ke fitur lain / risiko regresi: angka per opsi tetap hanya lewat RPC admin berpassphrase (KR-07; layar live & vote tidak berubah). Polling admin = 2 request/2 dtk per tab admin (bcrypt cost default, ringan). `session.ts` hanya ditambah fungsi baru. Halaman admin tidak memakai supabase-js/Realtime.
+- Tes dijalankan & hasil: `typecheck` + `build` lulus (admin JS 3,91 KB gzip; vote 2,49 KB; R-19). Unit **69/69** (10 baru `admin.test.ts`: pemetaan error, passphrase di body bukan URL, aturan reset/simulasi/status). Smoke read-only **14/14** (R-15, termasuk passphrase salah ditolak + delay). E2E admin **17/17**: A1–A2 server nyata (kosong ditolak di klien; salah → "Passphrase salah." ditahan ≥ 0,9 dtk, R-18 sebagian); M1–M15 dengan RPC admin tiruan lewat CDP Fetch (tidak satu pun sampai ke Supabase, M15): angka + unggul, passphrase tidak ada di storage/URL/cookie/input, update otomatis ≤ 3 dtk, konfirmasi Tutup/Batal, set_status ke sesi yang benar, status dari admin lain, simulasi (0 ditolak klien, 25 terkirim), reset hanya bila slug persis, sesi acara open → reset dikunci & tanpa simulasi, polling memakai sesi terpilih, 403 → login, tidak ada polling setelah keluar. Screenshot laptop 1280 + HP 390 dicek.
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: **gate P6 belum lulus penuh**: butuh user dengan passphrase asli: login, simulasi 200 di sesi test → total layar live == DB (R-11), tutup → reveal == angka admin, reset sesi acara saat open ditolak server (R-18). Agent tidak memegang passphrase. Tes dengan passphrase asli bila dilakukan via SQL wajib boolean-only.
+
 ### AL-0017 — 2026-12-18 — [DB-DATA] Reset semua data (atas permintaan user, setelah deploy BUG-002)
 - Jenis: CHG (data, bukan skema)
 - Fase/ID rencana: antara P5 dan P6

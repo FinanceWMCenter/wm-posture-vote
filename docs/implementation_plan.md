@@ -48,6 +48,7 @@ Kerjakan **berurutan**. Tiap fase punya *gate*: jangan lanjut sebelum lulus. Set
 **Gate**: pose jelas dari jauh; animasi mulus (≥ 45 fps) di laptop acara; tidak ada leak timer/listener 10 menit.
 
 ## P6 — Admin & mode test
+**Status: kode SELESAI (AL-0018); gate menunggu uji user dengan passphrase asli** (salah passphrase sudah diuji di server nyata). Tambahan dari user: angka per opsi di admin diperbarui otomatis selama voting.
 **Tugas**: login passphrase (`admin_login_check`, tidak disimpan di storage), pilih sesi, Buka/Tutup, reset (konfirmasi ketik slug), simulasi vote (sesi test saja), lihat angka per opsi (`admin_get_results`).
 **Gate**: salah passphrase ditolak + delay; reset sesi live yang open ditolak; simulasi 200 vote → total layar live == DB; tutup → reveal == angka admin.
 

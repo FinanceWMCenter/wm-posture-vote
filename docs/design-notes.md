@@ -44,6 +44,12 @@ Tumpukan font bawaan perangkat (`--font-sans`), sama dengan sistem asli. Instrum
 - Modul QR **gelap di atas terang** agar mudah dipindai, juga di layar live yang gelap: QR ditaruh di kotak putih. Pustaka QR butuh string warna, jadi nilainya diambil dari token tema terang: modul `#0e234e` (`--primary` terang), latar `#ffffff` (`--card` terang). Tidak ada warna baru.
 - Kotak putih di belakang QR di `live.css` memakai variabel lokal `--qr-tile: #ffffff` dengan nilai yang sama (`--card` terang), karena tema live dipaksa gelap.
 
+## Halaman admin (P6, AL-0018)
+- Tema ikut perangkat; kartu `wm-card`, tombol `wm-btn-*`, badge status `wm-badge` (terbuka = `is-good`, ditutup = `is-critical`, belum dibuka = netral), selalu dengan teks.
+- Bar hasil memakai slot opsi yang sama dengan layar live: opsi 1 `--viz-1`, opsi 2 `--viz-2`, latar bar `--viz-grid`. Opsi unggul ditandai teks " · unggul" (bukan warna saja).
+- Tombol "Tutup voting & tampilkan hasil" oranye (`wm-btn-orange`, teks navy sesuai aturan kit) karena aksi utama saat acara; reset `wm-btn-danger`.
+- Tab sesi aktif: garis bawah oranye (pola `wm-card-brand`). Grid kartu `auto-fit` (2 kolom di laptop, 1 kolom di HP).
+
 ## Layar live (P4, AL-0009)
 - Grid 3 kolom: sisi pilihan (kiri `--viz-1`, kanan `--viz-2`) dan tengah (logo putih, judul, badge status, total). Sisi kiri/kanan memakai **CSS subgrid** agar label dan QR selalu sejajar walau label beda jumlah baris (4:3).
 - Ukuran berbasis `vh`/`vw` + `clamp()`: QR 34% tinggi layar di 16:9, 4:3, 21:9 (PRD minimal 28%).
