@@ -200,8 +200,10 @@ fakeStatus = 'open';
 await waitFor(`document.body.dataset.status === 'open'`, 5000);
 for (const [w, hgt, name] of [[1920, 1080, '16x9'], [1024, 768, '4x3'], [2560, 1080, '21x9'], [1366, 768, '16x9-laptop']]) {
   await viewport(w, hgt);
-  await sleep(800); // tunggu transisi kartu pemenang sebelumnya selesai
-  const m = await evaluate(`(() => { const q = document.querySelector('.live-qr-tile').getBoundingClientRect(); const els = [...document.querySelectorAll('.live-side, .live-center')]; const over = els.some(e => e.scrollHeight > e.clientHeight + 1 || e.getBoundingClientRect().bottom > innerHeight + 1); const tops = [...document.querySelectorAll('.live-qr-tile')].map(e => Math.round(e.getBoundingClientRect().top)); return { qr: q.height / innerHeight, over, docH: document.documentElement.scrollHeight, h: innerHeight, tops }; })()`);
+  // Tunggu kartu pemenang sebelumnya selesai mengecil (transisi 400 ms) sebelum mengukur posisi QR.
+  await waitFor(`[...document.querySelectorAll('.live-side')].every(e => !/is-(winner|loser)/.test(e.className) && getComputedStyle(e).transform === 'none')`, 5000);
+  await sleep(300);
+  const m = await evaluate(`(() => { const q = document.querySelector('.live-qr-tile').getBoundingClientRect(); const els = [...document.querySelectorAll('.live-side, .live-center')]; const over = els.some(e => e.scrollHeight > e.clientHeight + 1 || e.getBoundingClientRect().bottom > innerHeight + 1); const tops = [...document.querySelectorAll('.live-qr-tile')].map(e => Math.round(e.getBoundingClientRect().top)); const sides = [...document.querySelectorAll('.live-side')].map(e => e.className + ' ' + getComputedStyle(e).transform + ' top=' + Math.round(e.getBoundingClientRect().top)); return { qr: q.height / innerHeight, over, docH: document.documentElement.scrollHeight, h: innerHeight, tops, sides }; })()`);
   check('L18', `${name} ${w}x${hgt}: tanpa overflow, QR sejajar, ${(m.qr * 100).toFixed(0)}% tinggi`, !m.over && m.docH <= m.h && m.qr >= 0.28 && Math.abs(m.tops[0] - m.tops[1]) <= 1, JSON.stringify(m));
   await shot(`L-05-${name}`);
 }

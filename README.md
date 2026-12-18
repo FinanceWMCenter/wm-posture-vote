@@ -18,7 +18,7 @@ Voting sederhana via scan QR dengan layar live (total suara real-time, reveal ha
    ```
    (anon key memang publik; `service_role` **jangan** dipakai di sini.)
 3. `npm install` lalu `npm run dev` (buka `http://localhost:5173/vote.html`, `/live.html`, `/admin.html`).
-4. **Deploy**: buat repo GitHub `wm-posture-vote` (nama ini dipakai di `vite.config.ts` → `REPO_NAME`; ganti di sana bila berbeda) → push ke `main` → Settings → Pages → Source: GitHub Actions. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di *Settings → Secrets and variables → Actions → tab **Variables*** (workflow membaca `vars.*`).
+4. **Deploy** (sudah disiapkan, AL-0012): repo **[FinanceWMCenter/wm-posture-vote](https://github.com/FinanceWMCenter/wm-posture-vote)** → website **https://financewmcenter.github.io/wm-posture-vote/** (layar live: `live.html?s=wm-posture-live`). Setiap push ke `main` otomatis build + deploy. Cara menyiapkan ulang dari nol: buat repo GitHub `wm-posture-vote` (nama ini dipakai di `vite.config.ts` → `REPO_NAME`; ganti di sana bila berbeda) → push ke `main` → Settings → Pages → Source: GitHub Actions. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di *Settings → Secrets and variables → Actions → tab **Variables*** (workflow membaca `vars.*`).
 
 ## Perintah
 ```

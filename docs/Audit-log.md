@@ -90,6 +90,26 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0012 — 2026-12-18 — [RELEASE] Repo GitHub + deploy pertama ke GitHub Pages
+- Jenis: RELEASE / CONFIG / DOC
+- Fase/ID rencana: persiapan P7 (dimajukan agar QR berisi alamat final dan HP nyata bisa menguji lebih awal)
+- File disentuh: README.md (alamat repo & website), scripts/e2e-live.mjs (L18 menunggu transisi + diagnostik), Audit-log
+- Ringkasan:
+  - User membuat repo publik **FinanceWMCenter/wm-posture-vote** (SHA-1), Pages Source = GitHub Actions, Actions Variables `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (publishable key).
+  - Remote `origin` ditambahkan; `git push -u origin main` atas persetujuan user (login GitHub oleh user).
+  - Website: **https://financewmcenter.github.io/wm-posture-vote/**. Nama repo = `REPO_NAME` → tidak ada perubahan kode.
+- Alasan: nama repo final menentukan URL di QR.
+- Pemeriksaan sebelum push (repo publik): `.env` tidak pernah di-commit; 0 kunci (sb_secret_/JWT) di seluruh riwayat; passphrase tidak ada di repo. **Diterima user untuk publik**: email commit `finance@wmcenter.id` dan path folder lokal di design-notes. Catatan KR-09 di Audit-log ikut publik (key sudah dinonaktifkan, AL-0010).
+- Dampak ke fitur lain / risiko regresi: setiap push ke `main` men-deploy ulang (workflow: cek service_role di source → build → unit test → deploy).
+- Tes dijalankan & hasil:
+  - Workflow run pertama **success** (actions/runs/50273978440).
+  - `/`, `vote.html`, `live.html`, `admin.html` → 200; aset memakai base `/wm-posture-vote/`.
+  - E2E layar live terhadap website Pages: 24/25 lalu **25/25 ×2** (vote → layar 729 ms). Gagal sekali di L18 (QR beda 6 px) = pengukuran saat kartu pemenang tes sebelumnya masih transisi mengecil (skala 1,02 → 1, 400 ms); bukan bug tampilan. Skrip kini menunggu transisi selesai; lokal 25/25 ×5.
+  - QR dari website Pages di-decode: `https://financewmcenter.github.io/wm-posture-vote/vote.html?s=wm-posture-test&o=bungkuk|belakang`; masih terbaca sampai 100 px (URL lebih panjang tidak mengurangi keterbacaan di uji ini).
+  - R-16: tidak ada secret di riwayat yang di-push.
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: sesi test kini 37 suara uji (reset di P6). HP nyata sudah bisa diuji lewat QR di `live.html?s=wm-posture-test` dari alamat Pages.
+
 ### AL-0011 — 2026-12-18 — [CONFIG] Passphrase admin di-set oleh user
 - Jenis: CONFIG
 - Fase/ID rencana: prasyarat P6
