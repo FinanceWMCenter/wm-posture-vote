@@ -1,0 +1,33 @@
+/* Tata letak dasar halaman sederhana (satu kolom, di tengah). Hanya token Design Kit. */
+.page-center {
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    padding: 1.5rem 1rem;
+    text-align: center;
+}
+.page-logo {
+    width: 13rem;
+    max-width: 70vw;
+    height: auto;
+}
+.page-title {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+.page-sub {
+    margin: 0;
+    color: var(--muted-foreground);
+}
+/* Garis gradien merek tipis di tepi atas layar */
+.brand-stripe {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--primary), var(--secondary), var(--brand-orange));
+}

@@ -1,0 +1,67 @@
+# WM Posture Vote
+
+Voting sederhana via scan QR dengan layar live (total suara real-time, reveal hasil saat ditutup, ilustrasi postur 2D). Tanpa login. GitHub Pages + Supabase.
+
+## Halaman
+| Halaman | URL | Dipakai oleh |
+|---|---|---|
+| Vote | `/vote.html?s=<slug>&o=<key>` | Peserta (dari QR) |
+| Live | `/live.html?s=<slug>` | Layar proyektor |
+| Admin | `/admin.html` (jangan dibagikan) | Panitia |
+
+## Setup
+1. **Supabase**: buat project → jalankan migration `0001`–`0004` (lihat `docs/Migration.md`) → set passphrase admin di SQL editor. (Tidak perlu Anonymous sign-in / rate limit.)
+2. **Env lokal**: salin `.env.example` ke `.env`
+   ```
+   VITE_SUPABASE_URL=...
+   VITE_SUPABASE_ANON_KEY=...
+   ```
+   (anon key memang publik; `service_role` **jangan** dipakai di sini.)
+3. `npm install` lalu `npm run dev` (buka `http://localhost:5173/vote.html`, `/live.html`, `/admin.html`).
+4. **Deploy**: buat repo GitHub `wm-posture-vote` (nama ini dipakai di `vite.config.ts` → `REPO_NAME`; ganti di sana bila berbeda) → push ke `main` → Settings → Pages → Source: GitHub Actions. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` di *Settings → Secrets and variables → Actions → tab **Variables*** (workflow membaca `vars.*`).
+
+## Perintah
+```
+npm install
+npm run dev         # dev server (base "/")
+npm run build       # typecheck + build ke dist/ (base "/wm-posture-vote/")
+npm run typecheck
+npm run test        # unit test (vitest); smoke test keamanan ditambah di P2
+```
+Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.html untuk semua path (dugaan: spasi di nama folder; belum dipastikan), padahal isi `dist/` benar. Untuk cek tampilan lokal, pakai `npm run dev`.
+
+## Struktur repo
+```
+├─ AGENTS.md  CLAUDE.md  README.md
+├─ docs/  PRD ERD Schema Data-model RLS-Policies Migration implementation_plan Audit-log design-notes
+├─ supabase/migrations/
+├─ scripts/            # rls-smoke, load-sim
+├─ public/assets/      # logo WM + aset dari Design Kit
+├─ src/
+│  ├─ pages/ (vote, live, admin)
+│  ├─ lib/ (supabase, device, session, vote, live, results, qr)
+│  ├─ figure/ (ilustrasi SVG, posture.config.ts)
+│  └─ styles/tokens.css
+└─ .github/workflows/deploy.yml
+```
+
+## Checklist hari-H
+- [ ] H-1: buka dashboard Supabase (cegah project ter-pause), cek `wm-posture-live` ada dan status `draft`.
+- [ ] Uji di perangkat & proyektor acara: animasi mulus, QR terbaca dari jarak peserta terjauh.
+- [ ] Uji 6+ HP (iOS + Android), termasuk scanner bawaan kamera.
+- [ ] Sesi test: simulasi 200 vote → total cocok → tutup → cek reveal → reset.
+- [ ] Layar live dibuka di `live.html?s=wm-posture-live` (status draft: "Voting segera dimulai").
+- [ ] Admin: **Buka voting** tepat saat mulai. Umumkan: "scan sekali saja, lalu tekan Kirim".
+- [ ] Admin: **Tutup voting** → layar menampilkan reveal hasil. Catat/screenshot angka di admin.
+- [ ] Setelah acara: ganti passphrase admin.
+
+## Troubleshooting singkat
+| Gejala | Cek |
+|---|---|
+| Peserta gagal vote | Status sesi `open`? Koneksi internet HP? Project Supabase aktif? |
+| Total di layar tidak bergerak | Status channel Realtime; fallback polling aktif? publication berisi `vote_sessions`? |
+| Reveal tidak muncul setelah ditutup | `get_results` dipanggil? status benar `closed`? |
+| "Sudah memilih" padahal belum | HP/browser sama dipakai orang lain sebelumnya; minta pakai HP sendiri |
+| Layar patah-patah | Tutup tab lain, cek GPU/driver, aktifkan reduced motion |
+
+Aturan kerja agent: `AGENTS.md`. Riwayat perubahan dan bug: `docs/Audit-log.md`.
