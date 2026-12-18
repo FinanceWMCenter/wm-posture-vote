@@ -3,7 +3,7 @@ import { SLUG_RE } from './config';
 import { restGet } from './rest';
 import type { LiveSessionState, SessionWithOptions, VoteOption, VoteSession } from './types';
 
-const SESSION_COLS = 'id,slug,title,question,status,is_test,total_votes';
+const SESSION_COLS = 'id,slug,title,question,status,is_test,total_votes,reset_count';
 const OPTION_COLS = 'id,key,label,description,sort_order';
 
 type Row = VoteSession & { vote_options: VoteOption[] };

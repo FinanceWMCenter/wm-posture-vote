@@ -62,6 +62,15 @@ Format per bug:
 - Pencegahan: jangan pakai `SUBSCRIBED` sebagai tanda siap untuk `postgres_changes`; polling harus tetap jalan sampai konfirmasi server. Tes yang mengukur Realtime harus mengirim vote **segera** setelah tanda siap, bukan setelah jeda.
 - Tes regresi: unit `live.test.ts` ("SUBSCRIBED saja tidak menghentikan polling", "system ok → realtime", "tanpa system ok 10 dtk → polling", "poll pengaman 15 dtk"); E2E `L4` (vote dikirim segera setelah mode realtime).
 
+### BUG-002 — Setelah reset, HP peserta tetap "Kamu sudah memilih" dan tidak bisa vote lagi
+- Status: fixed
+- Ditemukan: 2026-12-18 (user, uji HP nyata setelah reset AL-0015)
+- Gejala: data sesi test sudah di-reset ke 0, tetapi HP yang pernah vote langsung menampilkan layar "Kamu sudah memilih" saat scan QR; tidak ada tombol untuk memilih lagi.
+- Akar masalah: halaman vote menyimpan cache `wmpv.votes[slug] = optionKey` di localStorage dan memakainya **tanpa** memeriksa server (agar instan). Reset hanya menghapus baris `votes` di DB; tidak ada sinyal apa pun yang membuat cache di HP kedaluwarsa. Server sendiri sudah benar (token boleh vote lagi karena barisnya terhapus).
+- Perbaikan: AL-0016. Kolom publik `vote_sessions.reset_count` (migration 0006) dinaikkan oleh `admin_reset_session`; cache kini `{o: optionKey, r: reset_count}` dan hanya berlaku bila `r` sama dengan `reset_count` sesi saat ini. Entri cache lama (string) dibaca sebagai `r = 0`, jadi reset berikutnya otomatis membatalkannya.
+- Pencegahan: setiap cache di perangkat yang mencerminkan state server wajib punya penanda versi dari server; operasi admin yang mengubah state itu wajib menaikkan penanda tersebut. Reset lewat SQL manual (tanpa RPC) **wajib** juga menaikkan `reset_count`.
+- Tes regresi: unit `device.test.ts` ("BUG-002: reset_count berbeda → cache diabaikan", "BUG-002: entri lama berbentuk string dianggap reset_count 0"); diverifikasi dengan mutasi (perilaku lama → tes gagal). E2E `E8b` (cache dengan reset_count beda → "Pilih salah satu") + `E8c` (cache cocok → tetap "sudah memilih").
+
 ### Risiko yang sudah diketahui sejak desain (cek saat terkait)
 - **KR-01** Rate limit sign-in anonim per IP bisa memblokir peserta satu WiFi → naikkan sebelum acara. _(Tidak berlaku lagi sejak AL-0002: tanpa Anonymous Sign-in.)_
 - **KR-02** Scanner in-app/webview bisa memakai storage terpisah → vote ganda atau auth gagal; uji scanner bawaan. _(AL-0002: tinggal risiko vote ganda dari app lain; diterima.)_
@@ -89,6 +98,17 @@ Format per entri:
 - Bug terkait: BUG-XXX / -
 - Catatan untuk sesi berikutnya:
 ```
+
+### AL-0016 — 2026-12-18 — [FIX] BUG-002: HP bisa vote lagi setelah reset (migration 0006 `reset_count`)
+- Jenis: FIX + DB
+- Fase/ID rencana: antara P5 dan P6 (dibutuhkan tombol reset P6)
+- File disentuh: supabase/migrations/20261218100500_reset_count.sql (0006, **sudah dijalankan** di Supabase via Composio), src/lib/types.ts, src/lib/session.ts (`SESSION_COLS` + `reset_count`), src/lib/device.ts (format cache `{o, r}`), src/lib/device.test.ts, src/pages/vote.ts, scripts/e2e-vote.mjs (E8b/E8c), docs/Schema.md, docs/Migration.md (blok 0006), docs/RLS-Policies.md (catatan kolom publik), docs/Data-model.md §4, Audit-log (BUG-002 + entri ini; juga membersihkan blok header ganda yang tak sengaja tersisip di commit AL-0011 karena pola `` $` `` pada replace JS, teks asli `` `$2?$` `` dipulihkan)
+- Ringkasan: kolom `vote_sessions.reset_count` (default 0) dinaikkan `admin_reset_session`. Halaman vote membaca `reset_count` bersama data sesi dan hanya memakai cache "sudah memilih" bila nilainya sama. Server tidak berubah perilakunya: token yang barisnya sudah dihapus memang boleh vote lagi.
+- Alasan: laporan user: setelah reset, HP tetap "Kamu sudah memilih" (BUG-002).
+- Dampak ke fitur lain / risiko regresi: kolom baru publik (angka per sesi, bukan per opsi; KR-07 aman). `create or replace` mempertahankan ACL fungsi. Layar live tidak memakai kolom ini (Realtime UPDATE dari `reset_count` membawa total yang sama → diabaikan). Halaman vote tetap tanpa Realtime.
+- Tes dijalankan & hasil: verifikasi Supabase: kolom ada, fungsi memuat `reset_count`, ACL fungsi tetap `{postgres, anon, authenticated}`, anon bisa baca kolom & tidak bisa ubah. Unit **59/59** (2 tes BUG-002, dimutasi). `typecheck` + `build` lulus (vote JS 2,49 KB gzip; R-19). E2E vote **14/14** (R-01..R-06 + E8b/E8c).
+- Bug terkait: BUG-002 (fixed).
+- Catatan untuk sesi berikutnya: reset manual via SQL **wajib** `reset_count = reset_count + 1` (lihat BUG-002 Pencegahan). Admin P6 cukup memanggil `admin_reset_session`.
 
 ### AL-0015 — 2026-12-18 — [DB-DATA] Reset sesi test ke 0 (atas permintaan user, sebelum P6)
 - Jenis: CHG (data, bukan skema)
@@ -166,99 +186,7 @@ Format per entri:
 - Ringkasan: user menjalankan SQL `insert … admin_config … extensions.crypt(…, gen_salt('bf'))` di SQL Editor dashboard (passphrase tidak pernah dikirim ke agent/chat/repo), lalu menghapus query tersimpan.
 - Alasan: login halaman admin (P6).
 - Dampak ke fitur lain / risiko regresi: RPC `admin_*` kini bisa dipakai dengan passphrase benar.
-- Tes dijalankan & hasil: verifikasi via SQL read-only yang hanya mengembalikan boolean (hash tidak dibaca): `admin_config` 1 baris, `passphrase_hash` terisi, format bcrypt (`$2?# Audit Log — WM Posture Vote
-
-Tujuan: **memori proyek**. Dibaca di awal sesi dan ditulis setelah setiap perubahan, supaya fitur baru tidak merusak fitur lama dan bug yang sama tidak terulang.
-
-## Cara pakai (wajib)
-1. **Sebelum kerja**: baca §2 Bug Registry (semua) + §3 entri terbaru (20) + §1 Regression Checklist.
-2. **Selama kerja**: bila menemukan bug, buat entri di Bug Registry dulu.
-3. **Sesudah kerja**: tambahkan entri di §3 (paling atas = terbaru). Semua jenis perubahan dicatat.
-4. Jangan menghapus atau menulis ulang entri lama. Koreksi = entri baru yang merujuk ID lama.
-
----
-
-## §1 Regression Checklist (jalankan sesuai area yang disentuh)
-> Versi 2 (AL-0002). Ditulis ulang sebelum ada tes yang dijalankan; ID lama v1 tidak dipakai lagi.
-
-**Vote**
-- [ ] R-01 Scan QR kiri → tampil "bungkuk" + Kirim → tercatat, `total_votes` +1.
-- [ ] R-02 Scan QR kanan → tampil "belakang" + Kirim → tercatat.
-- [ ] R-03 Scan/reload kedua, atau Kirim ditekan 2× cepat → "Kamu sudah memilih: X", total tidak bertambah.
-- [ ] R-04 Sesi `draft` dan `closed` → pesan benar, tidak ada insert.
-- [ ] R-05 Offline/error → pesan + coba lagi; retry tidak membuat vote ganda.
-- [ ] R-06 "Bukan ini? Pilih [opsi lain]" mengganti pilihan sebelum kirim; param `o` kosong/salah → tampil dua tombol.
-**Live**
-- [ ] R-07 Vote baru → total di layar naik < 2 dtk.
-- [ ] R-08 Channel Realtime putus → polling mengambil alih.
-- [ ] R-09 Selama `open`: tidak ada angka per opsi di layar maupun di network; `get_results` = 0 baris.
-- [ ] R-10 `closed` → reveal tampil, persen total 100%, seri tampil "Seri"; dibuka lagi → hasil tersembunyi lagi.
-- [ ] R-11 Simulasi 200 vote → layar mulus (≥ 45 fps), total layar == DB.
-- [ ] R-12 QR berlogo terbaca (kedua sisi) dari jarak uji; QR tidak berubah sepanjang sesi.
-**Ilustrasi 2D**
-- [ ] R-13 Pose netral/bungkuk/belakang benar; loop mulus; reduced-motion → statis.
-- [ ] R-14 Tidak ada leak timer/listener (10 menit).
-**Keamanan & data**
-- [ ] R-15 Tes keamanan (RLS-Policies §5) + `scripts/rls-smoke.mjs` lulus.
-- [ ] R-16 Tidak ada secret di diff/build (`git grep -i service_role`, cek `.env` tidak ter-commit).
-- [ ] R-17 anon tidak bisa baca/tulis `votes`; publication Realtime hanya `vote_sessions`.
-**Admin**
-- [ ] R-18 Passphrase salah ditolak (delay); reset sesi live open ditolak; simulasi hanya sesi test; angka admin == reveal.
-**Build**
-- [ ] R-19 `typecheck` dan `build` lulus; vote.html JS ≤ 150 KB gzip; base path Pages benar.
-
----
-
-## §2 Bug Registry
-Format per bug:
-```
-### BUG-XXX — judul singkat
-- Status: open | fixed | wontfix
-- Ditemukan: YYYY-MM-DD (oleh/di fase)
-- Gejala:
-- Akar masalah:
-- Perbaikan: (ID entri audit)
-- Pencegahan: (aturan/tes yang mencegah terulang)
-- Tes regresi: (R-xx atau tes baru)
-```
-### BUG-001 — Layar live melewatkan vote yang masuk tepat setelah Realtime "tersambung"
-- Status: fixed
-- Ditemukan: 2026-12-18 (P4, E2E layar live `L4`: vote masuk, DB total +1, layar tetap angka lama > 5 dtk)
-- Gejala: indikator "Tersambung (realtime)" sudah tampil, tetapi vote dalam beberapa detik pertama tidak menaikkan total di layar. Angka baru benar lagi pada vote berikutnya (event membawa total absolut).
-- Akar masalah: `subscribeLive` menganggap status channel `SUBSCRIBED` = siap, lalu menghentikan polling. Padahal `SUBSCRIBED` hanya berarti channel diterima; server Realtime baru mengirim perubahan DB setelah pesan `system` "Subscribed to PostgreSQL" (extension `postgres_changes`, status `ok`), yang datang beberapa detik kemudian. Di celah itu tidak ada polling dan tidak ada event. Tes smoke S14 lolos karena kebetulan menunggu 1 dtk setelah `SUBSCRIBED`.
-- Perbaikan: AL-0009. Mode `realtime` (dan berhentinya polling 2 dtk) baru setelah pesan `system` ok untuk `postgres_changes`. Bila pesan itu tidak datang dalam 10 dtk, mode `polling`. Selama mode realtime tetap ada poll pengaman tiap 15 dtk agar layar memulihkan diri bila ada event yang hilang.
-- Pencegahan: jangan pakai `SUBSCRIBED` sebagai tanda siap untuk `postgres_changes`; polling harus tetap jalan sampai konfirmasi server. Tes yang mengukur Realtime harus mengirim vote **segera** setelah tanda siap, bukan setelah jeda.
-- Tes regresi: unit `live.test.ts` ("SUBSCRIBED saja tidak menghentikan polling", "system ok → realtime", "tanpa system ok 10 dtk → polling", "poll pengaman 15 dtk"); E2E `L4` (vote dikirim segera setelah mode realtime).
-
-### Risiko yang sudah diketahui sejak desain (cek saat terkait)
-- **KR-01** Rate limit sign-in anonim per IP bisa memblokir peserta satu WiFi → naikkan sebelum acara. _(Tidak berlaku lagi sejak AL-0002: tanpa Anonymous Sign-in.)_
-- **KR-02** Scanner in-app/webview bisa memakai storage terpisah → vote ganda atau auth gagal; uji scanner bawaan. _(AL-0002: tinggal risiko vote ganda dari app lain; diterima.)_
-- **KR-03** Project Supabase free bisa ter-pause saat tidak aktif → cek H-1.
-- **KR-04** Burst Realtime tanpa coalescing membuat render patah-patah → wajib `requestAnimationFrame`.
-- **KR-05** Logo QR terlalu besar → QR tak terbaca → batas ≤ 22% + error correction H.
-- **KR-06** (AL-0002) Dua QR satu layar → kamera menangkap QR yang salah → wajib konfirmasi "Kirim pilihan" + link ganti opsi; jangan kembalikan auto-submit.
-- **KR-07** (AL-0002) Angka per opsi bocor sebelum reveal → jangan pernah grant baca `votes`/tabel hitungan per opsi ke publik atau menambahkannya ke Realtime; cek R-09.
-- **KR-08** (AL-0002) Spam `cast_vote` dengan token acak via skrip → diterima untuk acara internal; pantau angka admin.
-- **KR-09** (AL-0006) Tool daftar API key Supabase (Composio `SUPABASE_GET_PROJECT_API_KEYS`) mengembalikan legacy `service_role` utuh walau tanpa `reveal` → **jangan dipanggil**. Ambil publishable key dari dashboard atau by id. Legacy API keys **sudah dinonaktifkan** oleh user (AL-0010); bila suatu saat di-enable lagi, anggap `service_role` lama bocor → rotasi JWT secret dulu.
-
----
-
-## §3 Entri Perubahan (terbaru di atas)
-Format per entri:
-```
-### AL-XXXX — YYYY-MM-DD HH:MM — [JENIS] judul
-- Jenis: FEAT | FIX | CHG | DB | DOC | CONFIG | DECISION | REFACTOR | RELEASE
-- Fase/ID rencana: P?
-- File disentuh:
-- Ringkasan:
-- Alasan:
-- Dampak ke fitur lain / risiko regresi:
-- Tes dijalankan & hasil: (R-xx ...)
-- Bug terkait: BUG-XXX / -
-- Catatan untuk sesi berikutnya:
-```
-
-, 60 karakter). Login benar diuji di P6 oleh user (agent tidak memegang passphrase).
+- Tes dijalankan & hasil: verifikasi via SQL read-only yang hanya mengembalikan boolean (hash tidak dibaca): `admin_config` 1 baris, `passphrase_hash` terisi, format bcrypt (`$2?$`, 60 karakter). Login benar diuji di P6 oleh user (agent tidak memegang passphrase).
 - Bug terkait: -
 - Catatan untuk sesi berikutnya: ganti passphrase setelah acara (checklist hari-H). Lupa passphrase → jalankan SQL yang sama dengan passphrase baru.
 

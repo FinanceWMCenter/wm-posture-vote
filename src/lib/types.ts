@@ -10,6 +10,8 @@ export interface VoteSession {
   status: SessionStatus;
   is_test: boolean;
   total_votes: number;
+  /** Naik setiap sesi di-reset; cache "sudah memilih" di HP dengan nilai lain dianggap usang (AL-0016). */
+  reset_count: number;
 }
 
 export interface VoteOption {

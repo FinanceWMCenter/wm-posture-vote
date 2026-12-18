@@ -329,6 +329,29 @@ where slug in ('wm-posture-test', 'wm-posture-live')
 Hanya data (tanpa perubahan skema/policy). Memicu satu event Realtime UPDATE per sesi (status & total tidak berubah; layar live mengabaikan).
 Rollback: `update public.vote_sessions set question = '{{PERTANYAAN_VOTING}}' where slug in ('wm-posture-test','wm-posture-live');`
 
+## 0006 — reset_count: HP bisa vote lagi setelah reset (AL-0016, BUG-002)
+```sql
+alter table public.vote_sessions
+  add column reset_count integer not null default 0 check (reset_count >= 0);
+
+create or replace function public.admin_reset_session(p_pass text, p_session uuid)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare v_status public.session_status; v_test boolean;
+begin
+  perform public.fn_admin_check(p_pass);
+  select status, is_test into v_status, v_test from public.vote_sessions where id = p_session;
+  if not found then raise exception 'session not found'; end if;
+  if v_test is not true and v_status = 'open' then
+    raise exception 'sesi live yang sedang open tidak boleh di-reset; tutup dulu';
+  end if;
+  delete from public.votes where session_id = p_session;
+  update public.vote_sessions set reset_count = reset_count + 1 where id = p_session;
+  insert into public.admin_actions(action, session_id) values ('reset', p_session);
+end $$;
+```
+Kolom baru ikut grant SELECT tabel `vote_sessions` yang sudah ada (anon boleh baca, tidak boleh ubah); `create or replace` mempertahankan ACL fungsi (EXECUTE anon/authenticated, tanpa public). Tidak ada policy baru. Reset via SQL manual juga wajib `update … set reset_count = reset_count + 1`.
+Rollback: jalankan ulang definisi `admin_reset_session` dari 0002 (tanpa baris `update … reset_count`), lalu `alter table public.vote_sessions drop column reset_count;`. Frontend lama tetap jalan tanpa kolom ini hanya bila `SESSION_COLS` dikembalikan.
+
 ## File migration
 | Blok | File |
 |---|---|
@@ -337,11 +360,12 @@ Rollback: `update public.vote_sessions set question = '{{PERTANYAAN_VOTING}}' wh
 | 0003 | `supabase/migrations/20261218100200_rls_grants.sql` |
 | 0004 | `supabase/migrations/20261218100300_realtime_seed.sql` |
 | 0005 | `supabase/migrations/20261218100400_question_text.sql` |
+| 0006 | `supabase/migrations/20261218100500_reset_count.sql` |
 
 File dibuat otomatis dari blok SQL di dokumen ini (isi identik) dan sudah diuji di Postgres 18 lokal dengan shim role/default privileges ala Supabase (AL-0004).
 
 ## Urutan eksekusi & verifikasi cepat
-1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 → 0005 (satu file per Run), lalu langkah manual dashboard (passphrase).
+1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 → 0005 → 0006 (satu file per Run), lalu langkah manual dashboard (passphrase).
 2. Verifikasi: `select slug, status, total_votes from public.vote_sessions;` → 2 baris, total 0; `select count(*) from public.vote_options;` = 4.
 3. Jalankan `supabase/checks/security_tests.sql` → muncul pesan (berbentuk error, disengaja) `HASIL TES KEAMANAN: 19 PASS, 0 FAIL`.
 4. Fungsi admin dengan passphrase benar diverifikasi lewat UI admin (P6).

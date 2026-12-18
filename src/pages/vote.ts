@@ -54,7 +54,8 @@ async function init() {
     setState({ kind: 'not_found' });
     return;
   }
-  const cached = device.getVote(data.session.slug);
+  // Cache dari sebelum sesi di-reset diabaikan → HP bisa memilih lagi (AL-0016).
+  const cached = device.getVote(data.session.slug, data.session.reset_count ?? 0);
   if (cached) {
     setState({ kind: 'already_voted', optionKey: cached });
     return;
@@ -73,7 +74,7 @@ async function send(optionKey: string) {
   setState({ kind: 'submitting', optionKey });
   const result = await submitVote(data.session.slug, optionKey, device.getToken());
   if (result.kind === 'recorded' || result.kind === 'already_voted') {
-    device.setVote(data.session.slug, result.optionKey);
+    device.setVote(data.session.slug, result.optionKey, data.session.reset_count ?? 0);
   }
   setState(result);
 }

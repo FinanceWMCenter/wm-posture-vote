@@ -21,6 +21,7 @@ Schema: `public`. Ekstensi: `pgcrypto` (di schema `extensions`).
 | status | session_status | no | `draft` | |
 | is_test | boolean | no | false | true = boleh simulasi vote |
 | total_votes | int | no | 0 | CHECK ≥ 0; dikelola trigger; satu-satunya angka live yang publik |
+| reset_count | int | no | 0 | CHECK ≥ 0; +1 setiap `admin_reset_session`; dipakai HP untuk membatalkan cache "sudah memilih" (0006, BUG-002). Publik, bukan data per opsi |
 | created_at | timestamptz | no | now() | |
 | updated_at | timestamptz | no | now() | diubah saat status berubah |
 
@@ -73,7 +74,7 @@ Index: `votes_session_option_idx (session_id, option_id)`.
 | `fn_admin_check(text)` | internal | definer | fungsi admin | validasi passphrase; delay 1 dtk jika salah; **tidak di-grant ke publik** |
 | `admin_login_check(p_pass)` | RPC | definer | admin | true bila passphrase benar |
 | `admin_set_status(p_pass, p_session, p_status)` | RPC | definer | admin | ubah status sesi |
-| `admin_reset_session(p_pass, p_session)` | RPC | definer | admin | hapus semua vote sesi (ditolak untuk sesi live yang `open`) |
+| `admin_reset_session(p_pass, p_session)` | RPC | definer | admin | hapus semua vote sesi + `reset_count += 1` (ditolak untuk sesi live yang `open`) |
 | `admin_simulate_votes(p_pass, p_session, p_option_key, p_count)` | RPC | definer | admin | tambah vote simulasi (hanya `is_test`, 1-500) |
 | `admin_get_results(p_pass, p_session)` | RPC → table | definer | admin | hitungan per opsi kapan saja |
 

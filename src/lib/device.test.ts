@@ -36,19 +36,19 @@ describe('createDeviceStore', () => {
   it('cache pilihan per slug', () => {
     const s = fakeStorage();
     const d = createDeviceStore(s);
-    expect(d.getVote('wm-posture-live')).toBeNull();
-    d.setVote('wm-posture-live', 'bungkuk');
-    d.setVote('wm-posture-test', 'belakang');
-    expect(createDeviceStore(s).getVote('wm-posture-live')).toBe('bungkuk');
-    expect(createDeviceStore(s).getVote('wm-posture-test')).toBe('belakang');
+    expect(d.getVote('wm-posture-live', 0)).toBeNull();
+    d.setVote('wm-posture-live', 'bungkuk', 0);
+    d.setVote('wm-posture-test', 'belakang', 0);
+    expect(createDeviceStore(s).getVote('wm-posture-live', 0)).toBe('bungkuk');
+    expect(createDeviceStore(s).getVote('wm-posture-test', 0)).toBe('belakang');
   });
 
   it('isi votes rusak tidak membuat error', () => {
     const s = fakeStorage({ [VOTES_KEY]: '{rusak' });
     const d = createDeviceStore(s);
-    expect(d.getVote('x')).toBeNull();
-    d.setVote('x', 'bungkuk');
-    expect(d.getVote('x')).toBe('bungkuk');
+    expect(d.getVote('x', 0)).toBeNull();
+    d.setVote('x', 'bungkuk', 0);
+    expect(d.getVote('x', 0)).toBe('bungkuk');
   });
 
   it('tanpa localStorage → memori, persistent=false, tetap berfungsi', () => {
@@ -56,7 +56,24 @@ describe('createDeviceStore', () => {
     expect(d.persistent).toBe(false);
     const t = d.getToken();
     expect(d.getToken()).toBe(t);
-    d.setVote('x', 'belakang');
-    expect(d.getVote('x')).toBe('belakang');
+    d.setVote('x', 'belakang', 0);
+    expect(d.getVote('x', 0)).toBe('belakang');
+  });
+
+  it('BUG-002: setelah sesi di-reset (reset_count naik), cache lama diabaikan → HP bisa memilih lagi', () => {
+    const s = fakeStorage();
+    const d = createDeviceStore(s);
+    d.setVote('wm-posture-test', 'bungkuk', 0);
+    expect(d.getVote('wm-posture-test', 0)).toBe('bungkuk');
+    expect(d.getVote('wm-posture-test', 1)).toBeNull();
+    d.setVote('wm-posture-test', 'belakang', 1);
+    expect(createDeviceStore(s).getVote('wm-posture-test', 1)).toBe('belakang');
+  });
+
+  it('BUG-002: cache format lama (string) dianggap reset_count 0', () => {
+    const s = fakeStorage({ [VOTES_KEY]: JSON.stringify({ 'wm-posture-test': 'bungkuk' }) });
+    const d = createDeviceStore(s);
+    expect(d.getVote('wm-posture-test', 0)).toBe('bungkuk');
+    expect(d.getVote('wm-posture-test', 1)).toBeNull();
   });
 });

@@ -62,7 +62,7 @@ export type VotePageState =
 | Key | Isi | Catatan |
 |---|---|---|
 | `wmpv.token` | uuid acak (`crypto.randomUUID()`), dibuat sekali | Bukan data pribadi; tidak ditautkan ke identitas apa pun |
-| `wmpv.votes` | `{ [slug]: optionKey }` | Cache agar "sudah memilih" tampil instan tanpa jaringan |
+| `wmpv.votes` | `{ [slug]: { o: optionKey, r: reset_count } }` | Cache agar "sudah memilih" tampil instan. Hanya berlaku bila `r` = `vote_sessions.reset_count` saat ini; setelah admin reset, cache diabaikan dan HP bisa vote lagi (BUG-002). Entri lama berbentuk string dibaca sebagai `r = 0` |
 
 Bila localStorage tidak tersedia (mode privat lama/webview aneh): token dibuat di memori; tetap bisa vote, tapi proteksi 1 suara hanya berlaku selama halaman terbuka (diterima).
 

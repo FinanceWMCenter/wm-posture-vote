@@ -43,17 +43,20 @@ export interface DeviceStore {
   /** true bila tersimpan permanen (localStorage); false = hanya selama halaman terbuka. */
   readonly persistent: boolean;
   getToken(): string;
-  getVote(slug: string): string | null;
-  setVote(slug: string, optionKey: string): void;
+  /** Pilihan tersimpan untuk sesi ini, hanya bila disimpan pada reset_count yang sama (AL-0016). */
+  getVote(slug: string, resetCount: number): string | null;
+  setVote(slug: string, optionKey: string, resetCount: number): void;
 }
 
 export function createDeviceStore(storage: KeyValueStore | null = safeLocalStorage()): DeviceStore {
   const store = storage ?? memoryStore();
 
-  function readVotes(): Record<string, string> {
+  // Format entri: { o: optionKey, r: resetCount }. Format lama (string) dianggap r = 0.
+  type Entry = string | { o: string; r: number };
+  function readVotes(): Record<string, Entry> {
     try {
       const v: unknown = JSON.parse(store.getItem(VOTES_KEY) ?? '{}');
-      return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, string>) : {};
+      return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, Entry>) : {};
     } catch {
       return {};
     }
@@ -68,13 +71,15 @@ export function createDeviceStore(storage: KeyValueStore | null = safeLocalStora
       store.setItem(TOKEN_KEY, fresh);
       return fresh;
     },
-    getVote(slug) {
+    getVote(slug, resetCount) {
       const v = readVotes()[slug];
-      return typeof v === 'string' ? v : null;
+      if (typeof v === 'string') return resetCount === 0 ? v : null;
+      if (v && typeof v === 'object' && typeof v.o === 'string' && v.r === resetCount) return v.o;
+      return null;
     },
-    setVote(slug, optionKey) {
+    setVote(slug, optionKey, resetCount) {
       const all = readVotes();
-      all[slug] = optionKey;
+      all[slug] = { o: optionKey, r: resetCount };
       store.setItem(VOTES_KEY, JSON.stringify(all));
     },
   };

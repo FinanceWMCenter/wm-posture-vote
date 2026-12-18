@@ -112,6 +112,21 @@ await waitFor(`!!document.querySelector('.vote-title')`);
 check('E8', 'param o kosong → "Pilih salah satu" dengan 2 tombol', (await title()) === 'Pilih salah satu' && (await evaluate(`document.querySelectorAll('.choice-button').length`)) === 2);
 await shot('06-choose-list');
 
+// E8b BUG-002: cache dari sebelum reset (reset_count beda) diabaikan → bisa memilih lagi; cache yang cocok tetap dipakai
+const rcRes = await fetch(`${env.VITE_SUPABASE_URL}/rest/v1/vote_sessions?select=reset_count&slug=eq.${T}`, { headers: { apikey: env.VITE_SUPABASE_ANON_KEY } });
+const rc = (await rcRes.json())[0].reset_count;
+await evaluate(`localStorage.setItem('wmpv.votes', JSON.stringify({ ${JSON.stringify(T)}: { o: 'bungkuk', r: ${rc + 1} } }))`);
+await goto(`/vote.html?s=${T}`);
+await waitFor(`!!document.querySelector('.vote-title')`);
+check('E8b', 'BUG-002: cache reset_count lama → "Pilih salah satu" (bukan "sudah memilih")', (await title()) === 'Pilih salah satu', `reset_count ${rc}`);
+await evaluate(`localStorage.setItem('wmpv.votes', JSON.stringify({ ${JSON.stringify(T)}: { o: 'bungkuk', r: ${rc} } }))`);
+await goto(`/vote.html?s=${T}`);
+await waitFor(`!!document.querySelector('.vote-title')`);
+check('E8c', 'cache reset_count sama → tetap "Kamu sudah memilih"', (await title()) === 'Kamu sudah memilih');
+await evaluate(`localStorage.removeItem('wmpv.votes')`);
+await goto(`/vote.html?s=${T}`);
+await waitFor(`document.querySelector('.vote-title')?.textContent === 'Pilih salah satu'`);
+
 // E9 offline saat kirim → error + Coba lagi → berhasil 1x (R-05)
 await clickText('Saat badan condong');
 await waitFor(`document.querySelector('.vote-title')?.textContent === 'Konfirmasi pilihanmu'`);

@@ -22,6 +22,8 @@ Catatan peran: aplikasi **tidak memakai login apa pun**; semua klien (HP peserta
 | sessions_read | vote_sessions | SELECT | anon, authenticated | `true` |
 | options_read | vote_options | SELECT | anon, authenticated | `true` |
 
+Kolom publik `vote_sessions` mencakup `total_votes` dan `reset_count` (0006); keduanya angka per sesi, bukan per opsi, jadi tidak membuka hasil sebelum reveal.
+
 Tidak ada policy di `votes`, `admin_config`, `admin_actions` → semua akses langsung ditolak. Tidak ada policy INSERT/UPDATE/DELETE di tabel mana pun.
 
 ## 3. Grant
