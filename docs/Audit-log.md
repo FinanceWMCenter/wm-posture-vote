@@ -64,6 +64,7 @@ _(belum ada bug)_
 - **KR-06** (AL-0002) Dua QR satu layar → kamera menangkap QR yang salah → wajib konfirmasi "Kirim pilihan" + link ganti opsi; jangan kembalikan auto-submit.
 - **KR-07** (AL-0002) Angka per opsi bocor sebelum reveal → jangan pernah grant baca `votes`/tabel hitungan per opsi ke publik atau menambahkannya ke Realtime; cek R-09.
 - **KR-08** (AL-0002) Spam `cast_vote` dengan token acak via skrip → diterima untuk acara internal; pantau angka admin.
+- **KR-09** (AL-0006) Tool daftar API key Supabase (Composio `SUPABASE_GET_PROJECT_API_KEYS`) mengembalikan legacy `service_role` utuh walau tanpa `reveal` → **jangan dipanggil**. Ambil publishable key dari dashboard atau by id. Legacy API keys sebaiknya dinonaktifkan.
 
 ---
 
@@ -81,6 +82,47 @@ Format per entri:
 - Bug terkait: BUG-XXX / -
 - Catatan untuk sesi berikutnya:
 ```
+
+### AL-0006 — 2026-12-18 — [DB] P1 dijalankan di Supabase; gate P1 LULUS (passphrase menyusul)
+- Jenis: DB / CONFIG / RELEASE(db)
+- Fase/ID rencana: P1
+- File disentuh: .env (lokal, di-ignore), .env.example (catatan publishable key), docs/Migration.md (langkah manual), Audit-log (entri ini, KR-09)
+- Ringkasan: Project Supabase `wm-posture-vote` (ref `qjywqnyfzozetwlquthi`, ap-southeast-1, Postgres 17.12). Atas izin user, dijalankan lewat koneksi Composio Supabase (Management API). Pra-cek: schema public kosong (hanya event trigger bawaan `rls_auto_enable` dari setelan "RLS otomatis"), pgcrypto di `extensions`, publication `supabase_realtime` ada. Migration dijalankan berurutan: 0001 → 0002 → 0003 → 0004 (isi identik dengan file repo).
+- Tes dijalankan & hasil:
+  - Verifikasi: 5 tabel (RLS on), sesi `wm-posture-live:draft:0` & `wm-posture-test:open:0`, 4 opsi, 2 trigger di votes, 2 policy, Realtime hanya `vote_sessions`, anon: SELECT votes=false, UPDATE sesi=false, EXECUTE fn_admin_check=false, EXECUTE cast_vote=true.
+  - `security_tests.sql` di Supabase: **19 PASS, 0 FAIL**; sesudahnya votes=0, admin_actions=0, sesi kembali semula (rollback terbukti).
+  - Uji REST dari luar dengan publishable key: baca sesi/opsi OK; baca votes/admin_config, panggil fn_admin_check, PATCH total → semua 401 `42501`; `get_results` saat open → `[]` (R-15, R-17).
+  - **Gate P1 LULUS.** Sisa langkah manual: passphrase admin (diisi user sendiri; dibutuhkan sebelum P6).
+- Insiden keamanan: `SUPABASE_GET_PROJECT_API_KEYS` (tanpa `reveal`) tetap mengembalikan **legacy JWT `service_role` utuh** → sempat lewat di konteks agent & log Composio. Tidak disimpan/dipakai di mana pun. Mitigasi: user diminta **Disable legacy API keys** (aplikasi memakai publishable key `sb_publishable_…`). Lihat KR-09.
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: `.env` memakai publishable key (supabase-js v2 menerimanya di posisi anon key). Jangan pernah memanggil daftar API key lagi; ambil publishable key dari dashboard atau `SUPABASE_GET_PROJECT_API_KEY` by id. Koneksi Composio Supabase masih aktif (akses ke semua project user) — tawarkan pemutusan setelah fase DB selesai. Lanjut P2.
+
+### AL-0005 — 2026-12-18 — [CONFIG] Setelan Data API project Supabase + pengaman grant schema
+- Jenis: CONFIG / DB / DECISION
+- Fase/ID rencana: P1
+- File disentuh: supabase/migrations/20261218100200_rls_grants.sql, docs/Migration.md (blok 0003), docs/RLS-Policies.md (§3), Audit-log
+- Ringkasan: Setelan pembuatan project Supabase: **Enable Data API = ON**, **Grant API access to new tables automatically = OFF**, **Enable RLS on new tables automatically = ON**. Migration 0003 ditambah `grant usage on schema public to anon, authenticated` (idempoten) agar tetap jalan bila setelan auto-grant mencabut akses schema. Migration belum pernah dijalankan di Supabase, jadi file boleh diubah.
+- Alasan: auto-grant OFF = tabel baru tertutup secara default (lebih aman); akses publik hanya dari grant eksplisit di 0003.
+- Dampak ke fitur lain / risiko regresi: tidak ada; grant yang ada tetap sama.
+- Tes dijalankan & hasil: Postgres lokal skenario **ketat** (tanpa default privileges, `revoke all on schema public from public`, anon awalnya tanpa USAGE): 4 migration OK, `security_tests.sql` → `19 PASS, 0 FAIL`. Blok 0003 di Migration.md dan file migration tetap identik.
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: bila setelan project berbeda dari di atas, catat di sini.
+
+### AL-0004 — 2026-12-18 — [DB] P1 (bagian 1): file migration + skrip tes keamanan, diuji lokal
+- Jenis: DB / FEAT / DOC
+- Fase/ID rencana: P1
+- File disentuh: supabase/migrations/20261218100000_core_tables.sql, …100100_functions.sql, …100200_rls_grants.sql, …100300_realtime_seed.sql, supabase/checks/security_tests.sql, docs/RLS-Policies.md (§5), docs/Migration.md (daftar file + langkah), Audit-log
+- Ringkasan: 4 file migration diekstrak dengan skrip dari blok SQL Migration.md (isi identik). Skrip `security_tests.sql` (19 tes PASS/FAIL, satu transaksi, ROLLBACK, tanpa passphrase) menggantikan daftar tes manual di RLS-Policies §5.
+- Alasan: menyiapkan P1 sebelum project Supabase tersedia; menguji SQL lebih dulu agar tidak ada migration rusak yang terlanjur jalan (append-only).
+- Dampak ke fitur lain / risiko regresi: belum dijalankan di Supabase. Shim lokal meniru role `anon`/`authenticated`/`service_role`, schema `extensions`, publication `supabase_realtime`, dan **default privileges Supabase** (grant all ke anon/authenticated), jadi revoke di 0003 ikut teruji. Tidak meniru: Realtime sungguhan, PostgREST, auth.
+- Tes dijalankan & hasil (Postgres 18.4 lokal, cluster sementara port 55432 di scratchpad, sudah dimatikan; service Postgres milik user tidak disentuh):
+  - 4 migration jalan berurutan tanpa error (`ON_ERROR_STOP`).
+  - `security_tests.sql`: **19 PASS, 0 FAIL** (R-15, R-17 versi SQL).
+  - Uji mutasi: 4 celah buatan (votes terbaca + fn_admin_check terbuka; get_results bocor saat open; votes di Realtime; anon boleh update sesi) → semuanya FAIL sesuai harapan. Uji mutasi menemukan tes 06 awalnya tidak menangkap kasus fungsi terbuka (error 28000 lolos dan skrip berhenti tanpa ringkasan) → diperbaiki sebelum dipakai.
+  - Tes admin lokal (passphrase uji coba sementara, hanya di DB lokal, di-rollback): login benar; simulasi di sesi live ditolak; count > 500 ditolak; simulasi 120+80 → `total_votes` 200 == `admin_get_results`; publik tetap tidak melihat hasil saat open; reset sesi live open ditolak; reset sesi test → 0; `admin_actions` mencatat aksi. 8/8 PASS.
+  - Revisi skrip: SQL Editor Supabase tidak menampilkan NOTICE → skrip kini selalu berakhir dengan satu error ringkasan (`HASIL TES KEAMANAN: n PASS, m FAIL → gagal: …`), yang sekaligus membatalkan data uji. Diuji ulang: asli → `19 PASS, 0 FAIL`; mutasi → `17 PASS, 2 FAIL → gagal: 01 06`; data sesi kembali ke draft/open dengan total 0. (Saat revisi sempat terjadi syntax error karena `$$` di teks pengganti JS `String.replace` menjadi `$`; ketahuan saat uji ulang dan diperbaiki. Pelajaran: untuk menyunting SQL ber-`$$`, pakai Edit, bukan regex replace JS.)
+- Bug terkait: - (kekurangan tes 06 ditemukan dan diperbaiki sebelum skrip dipakai; bukan bug aplikasi)
+- Catatan untuk sesi berikutnya: **Gate P1 belum lulus** — tunggu user: jalankan 4 migration di SQL Editor Supabase, set passphrase, jalankan `security_tests.sql` (harus 19/0), isi `.env`. Setelah itu catat hasil dan lanjut P2.
 
 ### AL-0003 — 2026-12-18 — [FEAT] P0 Fondasi: Vite multi-page, Design Kit, konfigurasi deploy
 - Jenis: FEAT / CONFIG / DOC / DECISION

@@ -27,6 +27,7 @@ Tidak ada policy di `votes`, `admin_config`, `admin_actions` → semua akses lan
 ## 3. Grant
 ```
 REVOKE ALL pada semua tabel app dari anon, authenticated
+GRANT USAGE schema public                               → anon, authenticated (pengaman, idempoten)
 GRANT SELECT vote_sessions, vote_options                → anon, authenticated
 REVOKE EXECUTE fn_admin_check, fn_votes_total_*         dari public, anon, authenticated
 REVOKE EXECUTE cast_vote, get_results, admin_*          dari public
@@ -49,41 +50,27 @@ Catatan Supabase: default privileges memberi EXECUTE fungsi baru ke `anon`/`auth
 | SQL injection via RPC | parameter terikat (plpgsql/sql), tanpa dynamic SQL | — |
 | Bocor `service_role` | tidak dipakai di repo/frontend; cek `grep` | Disiplin (AGENTS.md) |
 
-## 5. Tes Keamanan (SQL editor, wajib setelah tiap perubahan policy/fungsi)
-Jalankan **per blok/statement** (statement yang diharapkan error akan membatalkan statement sesudahnya bila digabung dalam satu transaksi). Awali setiap eksekusi dengan `set role anon;` dan akhiri dengan `reset role;`. Setelah selesai, reset sesi test lewat admin.
-```sql
-set role anon;
+## 5. Tes Keamanan (wajib setelah tiap perubahan policy/grant/fungsi)
+Skrip resmi: **`supabase/checks/security_tests.sql`**. Tempel seluruh isinya di Supabase SQL Editor lalu Run (atau `psql -f`). Skrip tidak mengubah data dan tidak menyentuh passphrase. Skrip **selalu berakhir dengan satu pesan error berisi ringkasan**. Error itu disengaja: pesan error pasti tampil di SQL Editor (yang tidak menampilkan NOTICE), dan sekaligus membatalkan semua data uji.
+- Lulus: `HASIL TES KEAMANAN: 19 PASS, 0 FAIL. (Ditampilkan sebagai error dengan sengaja …)`
+- Tidak lulus: `… 17 PASS, 2 FAIL → gagal: 01 06 …`. Detail per tes terlihat sebagai NOTICE/WARNING bila dijalankan dengan `psql`.
 
--- 1. anon TIDAK boleh baca/tulis votes langsung
-select count(*) from public.votes;                                   -- harapan: permission denied
-insert into public.votes(session_id, option_id, voter_token)
-  values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid());  -- harapan: permission denied
+| # | Yang diuji |
+|---|---|
+| 01–05 | anon tidak bisa baca/insert `votes`, update `vote_sessions`, baca `admin_config`/`admin_actions` |
+| 06 | `fn_admin_check` tidak bisa dipanggil anon |
+| 07–08 | `cast_vote` sah → `recorded`, total +1; token sama → `already_voted` (opsi pertama), total tetap |
+| 09–12 | sesi draft → `not_open`; opsi salah, slug salah, token null ditolak |
+| 13 | `get_results` kosong selama `open` (hasil tidak bocor) |
+| 14–15 | passphrase salah → 28000 dengan delay ≥ 0,9 dtk; simulasi butuh passphrase |
+| 16–18 | setelah `closed`: `get_results` tampil dan jumlahnya == `total_votes`; token baru ditolak; pemilih lama tetap "sudah memilih" |
+| 19 | publication Realtime hanya `vote_sessions` |
 
--- 2. anon TIDAK boleh ubah sesi/total
-update public.vote_sessions set total_votes = 9999;                  -- harapan: permission denied
+Skrip ini sudah diuji-mutasi (AL-0004): celah buatan (votes terbaca, fn_admin_check terbuka, get_results bocor saat open, votes di Realtime, anon boleh update sesi) semuanya menghasilkan FAIL.
 
--- 3. cast_vote sah: pertama recorded, kedua already_voted, total hanya +1
-select public.cast_vote('wm-posture-test', 'bungkuk', '00000000-0000-0000-0000-000000000001');  -- recorded
-select public.cast_vote('wm-posture-test', 'belakang','00000000-0000-0000-0000-000000000001');  -- already_voted, option=bungkuk
+Fungsi admin dengan passphrase benar (simulasi, reset, get_results admin) diuji lewat UI admin di P6 dan saat persiapan H-1; tidak di skrip ini agar passphrase tidak pernah ditulis ke file.
 
--- 4. sesi draft ditolak
-select public.cast_vote('wm-posture-live', 'bungkuk', '00000000-0000-0000-0000-000000000002');  -- not_open
--- 5. opsi salah / slug salah
-select public.cast_vote('wm-posture-test', 'xxx', '00000000-0000-0000-0000-000000000003');      -- invalid_option
-select public.cast_vote('tidak-ada', 'bungkuk', '00000000-0000-0000-0000-000000000003');        -- not_found
-
--- 6. get_results saat sesi open → 0 baris
-select * from public.get_results('wm-posture-test');                 -- harapan: 0 baris
-
--- 7. fungsi internal tidak bisa dipanggil
-select public.fn_admin_check('apa saja');                            -- harapan: permission denied
-
--- 8. admin RPC passphrase salah → error 28000, tertunda ±1 dtk
-select public.admin_login_check('salah');
-
-reset role;
-```
-Tes juga dari klien nyata (anon key) lewat `scripts/rls-smoke.mjs` (fase P2), termasuk: tutup sesi test → `get_results` mengembalikan baris → buka lagi.
+Tes juga dari klien nyata (anon key) lewat `scripts/rls-smoke.mjs` (fase P2).
 
 ## 6. Aturan Perubahan
 1. Ubah policy/grant/fungsi **hanya** lewat migration baru (jangan edit migration yang sudah jalan).

@@ -13,7 +13,8 @@
 - [ ] SQL Editor → set passphrase admin (sekali, jangan masuk repo):
   `insert into public.admin_config(id, passphrase_hash) values (1, extensions.crypt('GANTI-PASSPHRASE-PANJANG', extensions.gen_salt('bf'))) on conflict (id) do update set passphrase_hash = excluded.passphrase_hash;`
 - [ ] Database → Publications: pastikan `vote_sessions` ada di `supabase_realtime` (migration 0004 melakukannya).
-- [ ] Salin **Project URL** dan **anon key** ke `.env` lokal / GitHub Actions variables. **Jangan** salin `service_role`.
+- [ ] Salin **Project URL** dan **publishable key** (`sb_publishable_…`, pengganti anon key) ke `.env` lokal / GitHub Actions variables (`VITE_SUPABASE_ANON_KEY`). **Jangan** salin `service_role` / `sb_secret_…`.
+- [ ] Project Settings → API Keys → **Disable legacy API keys** (aplikasi tidak memakai JWT anon/service_role lama; KR-09).
 
 Tidak perlu: Anonymous sign-ins, pengaturan rate limit Auth.
 
@@ -263,6 +264,8 @@ revoke all on public.vote_sessions, public.vote_options, public.votes,
               public.admin_config, public.admin_actions
   from anon, authenticated;
 
+-- pengaman bila "Grant API access to new tables automatically" dimatikan (idempoten)
+grant usage on schema public to anon, authenticated;
 grant select on public.vote_sessions, public.vote_options to anon, authenticated;
 
 create policy sessions_read on public.vote_sessions for select to anon, authenticated using (true);
@@ -316,6 +319,18 @@ cross join (values
 Rollback: `delete from public.vote_sessions where slug in ('wm-posture-test','wm-posture-live');` dan `alter publication supabase_realtime drop table public.vote_sessions;`.
 Setelah materi diterima: update teks `question` lewat migration baru (mis. `0005_update_question.sql`).
 
+## File migration
+| Blok | File |
+|---|---|
+| 0001 | `supabase/migrations/20261218100000_core_tables.sql` |
+| 0002 | `supabase/migrations/20261218100100_functions.sql` |
+| 0003 | `supabase/migrations/20261218100200_rls_grants.sql` |
+| 0004 | `supabase/migrations/20261218100300_realtime_seed.sql` |
+
+File dibuat otomatis dari blok SQL di dokumen ini (isi identik) dan sudah diuji di Postgres 18 lokal dengan shim role/default privileges ala Supabase (AL-0004).
+
 ## Urutan eksekusi & verifikasi cepat
-1. 0001 → 0002 → 0003 → 0004, lalu langkah manual dashboard.
-2. Verifikasi: `select count(*) from vote_options;` = 4; `select slug, status, total_votes from vote_sessions;` → 2 baris, total 0; tes keamanan lulus; `admin_login_check` benar/salah berperilaku sesuai; simulasi 10 vote di sesi test → `total_votes` = 10 → reset → 0.
+1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 (satu file per Run), lalu langkah manual dashboard (passphrase).
+2. Verifikasi: `select slug, status, total_votes from public.vote_sessions;` → 2 baris, total 0; `select count(*) from public.vote_options;` = 4.
+3. Jalankan `supabase/checks/security_tests.sql` → muncul pesan (berbentuk error, disengaja) `HASIL TES KEAMANAN: 19 PASS, 0 FAIL`.
+4. Fungsi admin dengan passphrase benar diverifikasi lewat UI admin (P6).
