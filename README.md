@@ -29,6 +29,7 @@ npm run typecheck
 npm run test        # unit test (vitest)
 npm run test:smoke  # smoke keamanan dari klien nyata (butuh .env); aman saat acara (tidak menulis)
 npm run test:smoke -- --write   # + 1 suara uji ke sesi test & ukur latensi Realtime
+npm run test:e2e:vote           # E2E halaman vote di Edge headless (npm run dev harus jalan; +2 suara uji)
 ```
 Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.html untuk semua path (dugaan: spasi di nama folder; belum dipastikan), padahal isi `dist/` benar. Untuk cek tampilan lokal, pakai `npm run dev`.
 

@@ -83,6 +83,22 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0008 — 2026-12-18 — [FEAT] P3 Halaman vote; gate P3 LULUS (emulasi HP)
+- Jenis: FEAT / DOC
+- Fase/ID rencana: P3
+- File disentuh: vote.html, src/pages/vote.ts, src/styles/vote.css, src/lib/dom.ts, scripts/e2e-vote.mjs, package.json (`test:e2e:vote`), README.md, docs/implementation_plan.md, Audit-log
+- Ringkasan: Halaman vote sesuai flow AL-0002: muat sesi → (cache "sudah memilih" | belum dibuka | ditutup | tidak ditemukan) → konfirmasi pilihan dari QR + "Kirim pilihan" + "Bukan ini? Pilih …" → terima kasih. Param `o` kosong/salah → dua tombol pilihan. Ketukan ganda dicegah (state `submitting`). Error jaringan/server → "Coba lagi" mengirim ulang pilihan yang sama (token sama → idempoten). Placeholder `{{…}}` pertanyaan tidak ditampilkan. Semua teks lewat `textContent` (`dom.ts`). Fokus ke judul tiap ganti state (aria-live). Tema terang/gelap ikut perangkat; opsi 1 `--viz-1`, opsi 2 `--viz-2`; reduced-motion dihormati.
+- Alasan: gate P3.
+- Dampak ke fitur lain / risiko regresi: tidak memakai Realtime/supabase-js (AGENTS.md). Data: sesi test kini berisi suara uji (smoke + 2× E2E) → reset di P6.
+- Tes dijalankan & hasil:
+  - `typecheck`/`build` lulus; **JS vote 7,7 KB (3,3 KB gzip)** + common 0,4 KB gzip (R-19 ≤ 150 KB).
+  - E2E Edge headless 390×844 ke Supabase nyata, **12/12 PASS** (dijalankan 2×: skrip scratchpad & versi repo): R-01 QR kiri → konfirmasi bungkuk; R-06 ganti pilihan; R-03 Kirim 2× cepat → total +1 saja; scan ulang → "Kamu sudah memilih"; cache lokal dihapus (token tetap) → server menolak, opsi tetap; R-04 sesi draft → "Voting belum dibuka"; slug salah / tanpa parameter → "Sesi tidak ditemukan"; `o` kosong → 2 tombol; R-05 offline → "Belum berhasil" + Coba lagi → online → tercatat sekali; tema gelap.
+  - Screenshot diperiksa (terang, gelap, error, sukses): sesuai Design Kit.
+  - Belum diuji: tampilan "Voting sudah ditutup" di UI (pemetaan sudah diuji unit; diuji saat admin menutup sesi di P6); HP fisik & scanner bawaan (P7).
+  - **Gate P3 LULUS** (emulasi).
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: P4 layar live. `npm run test:e2e:vote` butuh `npm run dev` dan sesi test open.
+
 ### AL-0007 — 2026-12-18 — [FEAT] P2 Lib inti + unit test + smoke test klien nyata; gate P2 LULUS
 - Jenis: FEAT / DECISION / DOC
 - Fase/ID rencana: P2

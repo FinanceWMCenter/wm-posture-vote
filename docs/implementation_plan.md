@@ -33,6 +33,7 @@ Kerjakan **berurutan**. Tiap fase punya *gate*: jangan lanjut sebelum lulus. Set
 **Gate**: unit test turunan angka (pct, lead/seri, pembulatan 100%) dan pemetaan respons `cast_vote`; smoke test dari klien nyata lulus (termasuk `get_results` kosong saat open).
 
 ## P3 — Halaman vote
+**Status: SELESAI (AL-0008)** — diuji di emulasi HP (Edge headless 390×844); uji HP fisik + scanner bawaan di P7.
 **Tugas**: state lengkap (loading, pilih + "Kirim pilihan" + "Bukan ini? Pilih [opsi lain]", mengirim, sukses, sudah vote, belum buka, ditutup, tidak ditemukan, error+retry); param `o` kosong/salah → dua tombol; tema Design Kit; animasi sukses CSS; tanpa Realtime.
 **Gate**: 1 HP vote → `total_votes` naik; scan ulang → "sudah memilih"; tombol Kirim ditekan dua kali cepat → tetap 1 suara; sesi draft/closed → pesan benar; JS ≤ 150 KB gzip.
 
