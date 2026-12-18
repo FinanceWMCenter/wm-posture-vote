@@ -5,7 +5,7 @@ import type { CastVoteResponse, VotePageState } from './types';
 export const MSG = {
   network: 'Koneksi bermasalah. Periksa internet HP lalu coba lagi.',
   server: 'Server sedang sibuk. Tunggu sebentar lalu coba lagi.',
-  invalidOption: 'Pilihan tidak dikenali. Scan ulang QR di layar.',
+  invalidOption: 'Pilihan tidak dikenali. Scan ulang QR dari panitia.',
   unknown: 'Suara belum terkirim. Coba lagi.',
 } as const;
 

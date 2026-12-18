@@ -70,7 +70,7 @@ Index: `votes_session_option_idx (session_id, option_id)`.
 | `fn_votes_total_ins()` | trigger fn (statement, transition table) | definer | AFTER INSERT votes | `total_votes += jumlah baris baru` per sesi |
 | `fn_votes_total_del()` | trigger fn (statement, transition table) | definer | AFTER DELETE votes | `total_votes -= jumlah baris terhapus` (min 0) |
 | `cast_vote(p_slug, p_option_key, p_token)` | RPC → jsonb | definer | publik | catat vote; balas `recorded` / `already_voted` / `not_open` / `not_found` / `invalid_option` |
-| `get_results(p_slug)` | RPC → table | definer | publik | hitungan per opsi, **hanya bila sesi `closed`** (selain itu 0 baris) |
+| `get_results(p_slug)` | RPC → table | definer | **tidak dipakai** | hitungan per opsi bila sesi `closed`. Sejak 0007 **tidak di-grant ke publik** (hasil hanya untuk admin, AL-0019); dipertahankan agar rollback mudah |
 | `fn_admin_check(text)` | internal | definer | fungsi admin | validasi passphrase; delay 1 dtk jika salah; **tidak di-grant ke publik** |
 | `admin_login_check(p_pass)` | RPC | definer | admin | true bila passphrase benar |
 | `admin_set_status(p_pass, p_session, p_status)` | RPC | definer | admin | ubah status sesi |

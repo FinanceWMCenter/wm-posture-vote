@@ -27,7 +27,7 @@ Ringkasan pemakaian Design Kit WM Center di proyek ini (AL-0003). Jangan mengara
 | **Opsi 1 `bungkuk`** | `--viz-1` (biru) | `#2051b4` | `#4f82e0` |
 | **Opsi 2 `belakang`** | `--viz-2` (oranye) | `#ef8422` | `#d4720f` |
 
-Aturan Design Kit §2.6: grafik memakai dua warna kategori `--viz-1`/`--viz-2`. Karena itu opsi 1 = biru dan opsi 2 = oranye, konsisten di QR label, bar reveal, dan ilustrasi.
+Aturan Design Kit §2.6: grafik memakai dua warna kategori `--viz-1`/`--viz-2`. Karena itu opsi 1 = biru dan opsi 2 = oranye, konsisten di kartu pilihan HP, sisi layar besar, bar hasil admin, dan ilustrasi.
 
 ## Tema per halaman
 | Halaman | Tema | Alasan |
@@ -42,21 +42,27 @@ Tumpukan font bawaan perangkat (`--font-sans`), sama dengan sistem asli. Instrum
 ## QR
 - `qr-code-styling`, error correction **H**, logo `icon-512.png` ≤ 22% lebar QR, margin logo.
 - Modul QR **gelap di atas terang** agar mudah dipindai, juga di layar live yang gelap: QR ditaruh di kotak putih. Pustaka QR butuh string warna, jadi nilainya diambil dari token tema terang: modul `#0e234e` (`--primary` terang), latar `#ffffff` (`--card` terang). Tidak ada warna baru.
-- Kotak putih di belakang QR di `live.css` memakai variabel lokal `--qr-tile: #ffffff` dengan nilai yang sama (`--card` terang), karena tema live dipaksa gelap.
+- Sejak AL-0019 hanya **satu QR per sesi**, dibuat di halaman admin (kartu "QR untuk peserta", `--qr-tile: #ffffff` = `--card` terang) dan diunduh sebagai PNG 1200 px dengan **zona sepi 120 px** (±4 modul) untuk dicetak. Layar besar tidak lagi menampilkan QR.
 
 ## Halaman admin (P6, AL-0018)
 - Tema ikut perangkat; kartu `wm-card`, tombol `wm-btn-*`, badge status `wm-badge` (terbuka = `is-good`, ditutup = `is-critical`, belum dibuka = netral), selalu dengan teks.
 - Bar hasil memakai slot opsi yang sama dengan layar live: opsi 1 `--viz-1`, opsi 2 `--viz-2`, latar bar `--viz-grid`. Opsi unggul ditandai teks " · unggul" (bukan warna saja).
-- Tombol "Tutup voting & tampilkan hasil" oranye (`wm-btn-orange`, teks navy sesuai aturan kit) karena aksi utama saat acara; reset `wm-btn-danger`.
+- Tombol "Tutup voting" oranye (`wm-btn-orange`, teks navy sesuai aturan kit) karena aksi utama saat acara; reset `wm-btn-danger`.
 - Tab sesi aktif: garis bawah oranye (pola `wm-card-brand`). Grid kartu `auto-fit` (2 kolom di laptop, 1 kolom di HP).
 
-## Layar live (P4, AL-0009)
-- Grid 3 kolom: sisi pilihan (kiri `--viz-1`, kanan `--viz-2`) dan tengah (logo putih, judul, badge status, total). Sisi kiri/kanan memakai **CSS subgrid** agar label dan QR selalu sejajar walau label beda jumlah baris (4:3).
-- Ukuran berbasis `vh`/`vw` + `clamp()`: QR 34% tinggi layar di 16:9, 4:3, 21:9 (PRD minimal 28%).
+## Halaman vote (HP, AL-0019)
+- Dua **kartu pilihan berfigur** berdampingan (satu kolom bila layar < ±330 px): garis atas warna slot, eyebrow "Pilihan 1/2" warna slot, figur beranimasi, label tebal.
+- Terpilih: garis tepi warna slot + cincin lembut + tanda ✓ dalam lingkaran warna slot (✓ navy di atas oranye, aturan kit); kartu lain diredupkan. Jadi status terpilih tidak hanya lewat warna.
+- Penghitung "N orang sudah memilih" berupa pil `--accent` di bawah pertanyaan.
+- Setelah kirim: kartu ringkas "Pilihanmu" (figur tetap bergerak) + "Hasil akan diumumkan oleh panitia."
+
+## Layar besar (P4 AL-0009, diubah AL-0019)
+- Grid 3 kolom: sisi pilihan (kiri `--viz-1`, kanan `--viz-2`) dan tengah (logo putih, judul, badge status, jumlah pemilih). Sisi kiri/kanan memakai **CSS subgrid** agar label dan figur selalu sejajar walau label beda jumlah baris (4:3).
+- Tanpa QR dan tanpa reveal (AL-0019): figur mengisi sisa tinggi sisi (≥ 69% tinggi layar di 16:9, 4:3, 21:9).
 - Badge status memakai `wm-badge`: draft netral, open `is-good` + titik berkedip, closed `is-warning`. Selalu teks + warna, sesuai aturan status Design Kit.
 - Pulse netral = cincin `--primary` di angka total + "+N", sama untuk vote mana pun.
-- Reveal: QR memudar, kotak hasil (persen besar warna slot + jumlah suara) muncul di tempat yang sama; bar tarik-tambang dua warna; kartu pemenang diberi garis warna slot + sedikit membesar, kartu kalah diredupkan. Seri/nol suara tanpa highlight.
-- Reduced motion: tanpa transisi/pulse/kedip; angka akhir langsung tampil.
+- Ditutup: badge `is-warning` "Voting ditutup" + "Terima kasih!" + jumlah akhir; hasil per pilihan tidak pernah tampil.
+- Reduced motion: tanpa pulse/kedip; figur diam di pose penuh.
 
 ## Ilustrasi postur (P5, AL-0014)
 - Figur **berdiri, tampak samping**, SVG buatan sendiri (`src/figure/`). Kiri menghadap kanan, kanan dicerminkan → keduanya menghadap ke tengah.
@@ -64,8 +70,8 @@ Tumpukan font bawaan perangkat (`--font-sans`), sama dengan sistem asli. Instrum
 - Tulang belakang & area pegal digambar di atas lengan (gaya diagram) agar pesan utamanya tidak tertutup.
 - Garis tebal & ujung bulat agar terbaca dari jauh. Pose disetel di `src/figure/posture.config.ts`.
 - Penyetelan dari target awal PRD §8: `bungkuk` dada ±46° (sesuai target ±45°); `belakang` dada ±32° (target awal ±20° kurang terbaca di layar), panggul maju 12 unit, kepala mengimbangi.
-- Reveal: figur pemenang terus beranimasi, yang kalah berdiri tegak dan sedikit redup; seri/nol → keduanya beranimasi.
+- Gaya figur ada di `src/styles/figure.css` (dipakai HP & layar besar). Sejak AL-0019 kedua figur selalu beranimasi (tidak ada pemenang di layar).
 
 ## Deviasi sadar dari Design Kit
-- Design Kit untuk aplikasi kerja menyebut "tanpa ilustrasi besar dan animasi berlebihan". Layar live adalah tampilan acara, dan PRD meminta ilustrasi postur serta animasi reveal. Kompromi: hanya dua warna merek, gerak singkat, tanpa gradien mencolok, dan `prefers-reduced-motion` mematikan animasi.
+- Design Kit untuk aplikasi kerja menyebut "tanpa ilustrasi besar dan animasi berlebihan". Layar besar dan halaman vote adalah tampilan acara, dan PRD meminta ilustrasi postur beranimasi. Kompromi: hanya dua warna merek, gerak singkat, tanpa gradien mencolok, dan `prefers-reduced-motion` mematikan animasi.
 - Teks UI tanpa emoji (sesuai Design Kit §3).

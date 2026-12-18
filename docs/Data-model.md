@@ -1,6 +1,6 @@
 # Data Model — WM Posture Vote
 
-Dokumen konseptual: entitas, state, tipe TypeScript, dan turunan angka. Struktur fisik ada di Schema.md. Versi flow: AL-0002.
+Dokumen konseptual: entitas, state, tipe TypeScript, dan turunan angka. Struktur fisik ada di Schema.md. Versi flow: AL-0002, diubah AL-0019 (satu QR, hasil hanya di admin).
 
 ## 1. Entitas
 | Entitas | Arti | Siapa yang menulis | Siapa yang membaca |
@@ -8,7 +8,7 @@ Dokumen konseptual: entitas, state, tipe TypeScript, dan turunan angka. Struktur
 | Session | Satu event voting (test atau live), termasuk `total_votes` | Admin (RPC/migration); `total_votes` oleh trigger | Semua (+ Realtime) |
 | Option | Pilihan dalam sesi | Migration/seed | Semua |
 | Vote | Satu suara satu perangkat | RPC `cast_vote` / admin (simulasi) | Tidak ada akses langsung |
-| Results | Hitungan per opsi (dihitung dari `votes`) | — | `get_results` bila sesi `closed`; admin kapan saja |
+| Results | Hitungan per opsi (dihitung dari `votes`) | — | **Hanya admin** (`admin_get_results`), kapan saja (AL-0019) |
 | AdminAction | Jejak aksi admin | Fungsi admin | Dashboard saja |
 
 ## 2. State Machine Sesi
@@ -17,11 +17,11 @@ draft ──Buka──▶ open ──Tutup──▶ closed
                  ▲                 │
                  └──── Buka lagi ──┘   (admin_set_status; draft ↔ open juga boleh)
 ```
-| Status | Vote diterima | Layar live (QR selalu tampil, statis) | Halaman vote |
+| Status | Vote diterima | Layar besar (tanpa QR) | Halaman vote (satu QR) |
 |---|---|---|---|
-| draft | Tidak | "Voting segera dimulai" | "Voting belum dibuka" |
-| open | Ya | LIVE + total suara | Konfirmasi "Kirim pilihan" |
-| closed | Tidak | Reveal hasil + pemenang | "Voting sudah ditutup" (atau "sudah memilih: X" bila pernah) |
+| draft | Tidak | "Voting segera dimulai" | "Voting belum dibuka" (terbuka otomatis saat dibuka) |
+| open | Ya | LIVE + jumlah orang yang sudah memilih | 2 kartu pilihan berfigur → pilih → "Kirim pilihan"; jumlah pemilih |
+| closed | Tidak | "Voting ditutup" + "Terima kasih!" + jumlah akhir (tanpa hasil per pilihan) | "Voting sudah ditutup" (atau "sudah memilih" bila pernah) |
 
 ## 3. Tipe TypeScript (acuan `src/lib/types.ts`)
 ```ts
@@ -69,7 +69,7 @@ Bila localStorage tidak tersedia (mode privat lama/webview aneh): token dibuat d
 ## 5. Turunan Angka (dihitung di frontend)
 ```
 total      = vote_sessions.total_votes                 // selama open, hanya ini yang tampil
-pct(opt)   = Σ=0 ? 0 : vote_count / Σ vote_count       // hanya saat reveal; tampil bulat, selisih pembulatan ke opsi terbesar agar total = 100%
+pct(opt)   = Σ=0 ? 0 : vote_count / Σ vote_count       // hanya di halaman admin; tampil bulat, selisih pembulatan ke opsi terbesar agar total = 100%
 lead       = opsi dengan vote_count terbesar (seri → null, tampil "Seri")
 ```
 Tween total 600 ms; update dari Realtime digabung per `requestAnimationFrame`.
@@ -82,7 +82,8 @@ Transport (AL-0007): halaman **vote & admin** memakai `fetch` langsung ke REST (
 | Ambil sesi + opsi | satu request: `vote_sessions?select=…,vote_options(…)&slug=eq.<slug>` (`lib/session.ts`) | publik (anon) |
 | Vote | `rpc('cast_vote', { p_slug, p_option_key, p_token })` | idempoten: retry dengan token sama → `already_voted` |
 | Live total | Realtime `postgres_changes` UPDATE `vote_sessions` filter `id=eq.<id>` | Polling 2 dtk jalan sejak awal dan **baru berhenti setelah pesan `system` "postgres_changes ok"** dari server, bukan saat `SUBSCRIBED` (BUG-001). Tanpa konfirmasi 10 dtk, atau channel `CLOSED/ERROR/TIMED_OUT` → polling 2 dtk. Saat realtime aktif tetap ada poll pengaman tiap 15 dtk. |
-| Reveal | `rpc('get_results', { p_slug })` saat status `closed` | 0 baris bila belum closed. Layar live baru memanggilnya setelah menerima status `closed`; gagal/kosong → ulang (1, 2, 4, 8 dtk). |
+| Jumlah pemilih di HP | `vote_sessions?select=status,total_votes&id=eq.<id>` tiap 10 dtk (`lib/session.ts fetchLiveState`) | Polling ringan, berhenti saat tab tersembunyi; juga mendeteksi sesi dibuka/ditutup. Tanpa Realtime (AGENTS.md). |
+| Hasil per pilihan | `rpc('admin_get_results', { p_pass, p_session })` tiap 2 dtk di halaman admin | Satu-satunya jalur hasil (AL-0019). `get_results` tidak di-grant ke publik (0007). |
 | Admin | `rpc('admin_*')` dengan passphrase | passphrase hanya di memori halaman, tidak disimpan |
 
 ## 7. Strategi Identitas "1 Suara"

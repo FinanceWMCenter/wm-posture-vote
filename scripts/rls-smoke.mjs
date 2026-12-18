@@ -81,11 +81,10 @@ check('S05', 'ubah total_votes ditolak', denied(await rest('PATCH', `vote_sessio
 check('S06', 'baca admin_config ditolak', denied(await rest('GET', 'admin_config?select=id')));
 check('S07', 'fn_admin_check tidak bisa dipanggil', denied(await rpc('fn_admin_check', { p_pass: 'x' })));
 
-// S08 hasil tidak bocor sebelum closed
+// S08 hasil per opsi hanya untuk admin (0007): get_results ditolak untuk publik di status apa pun
 for (const s of [test, live].filter(Boolean)) {
   const r = await rpc('get_results', { p_slug: s.slug });
-  if (s.status === 'closed') check('S08', `get_results ${s.slug} (closed) mengembalikan baris`, r.ok && r.json?.length === 2, JSON.stringify(r.json));
-  else check('S08', `get_results ${s.slug} (${s.status}) kosong`, r.ok && Array.isArray(r.json) && r.json.length === 0, JSON.stringify(r.json));
+  check('S08', `get_results ${s.slug} (${s.status}) ditolak untuk publik`, denied(r), JSON.stringify(r.json));
 }
 
 // S09–S11 cast_vote yang tidak menulis

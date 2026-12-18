@@ -1,9 +1,9 @@
 # PRD — WM Posture Vote (Voting QR + Live Report)
 
-> Status: **v0.2 (flow dikunci, AL-0002)** · Pemilik: Finance/Ops WM Center · Materi/konten voting: **menyusul** (lihat §12)
+> Status: **v0.3 (konsep satu QR, hasil hanya di admin — AL-0019; menggantikan v0.2/AL-0002 di bagian yang bertentangan)** · Pemilik: Finance/Ops WM Center
 
 ## 1. Ringkasan
-Website voting sederhana untuk acara. Peserta scan QR di layar (kiri = opsi 1, kanan = opsi 2), menekan **Kirim pilihan**, dan suara tercatat. Selama voting, **layar live** hanya menampilkan **total suara** yang bertambah. Hasil per pilihan disembunyikan dan baru **di-reveal** saat admin menutup voting. Tanpa login. Satu HP = satu suara.
+Website voting sederhana untuk acara. Peserta scan **satu QR** (dicetak/ditaruh di kotak atau ditampilkan panitia), lalu di HP **memilih 1 atau 2** dan menekan **Kirim pilihan**. HP dan layar besar hanya menampilkan **berapa orang yang sudah memilih**. **Hasil per pilihan hanya terlihat di halaman admin** — tidak pernah ditampilkan ke publik, juga setelah voting ditutup. Tanpa login. Satu HP = satu suara.
 
 Opsi voting:
 | Key | Label |
@@ -12,9 +12,9 @@ Opsi voting:
 | `belakang` | Saat badan condong ke belakang |
 
 ## 2. Tujuan
-1. Peserta selesai vote dalam < 5 detik sejak scan (1 ketukan), tanpa daftar/login.
-2. Total suara di layar live naik real-time (< 2 detik dari vote ke layar).
-3. Momen *reveal* hasil yang menarik di proyektor saat voting ditutup.
+1. Peserta selesai vote dalam < 10 detik sejak scan (pilih + Kirim), tanpa daftar/login.
+2. Jumlah pemilih di layar besar naik real-time (< 2 detik dari vote ke layar); di HP diperbarui berkala (≤ 10 dtk).
+3. Pilihan diperagakan ilustrasi postur beranimasi (di HP dan layar besar) agar jelas maksudnya.
 4. Ringan dan aman untuk acara internal 100-200 peserta; tidak ada data pribadi.
 5. Bisa dites sebelum acara (sesi test + simulasi) tanpa mengotori data live.
 
@@ -23,107 +23,107 @@ Opsi voting:
 - Tidak menjamin anti-kecurangan 100% (lihat §9).
 - Tidak ada ganti pilihan setelah suara terkirim.
 - Tidak ada jadwal buka/tutup otomatis; semua manual oleh admin.
+- Tidak ada reveal hasil di layar publik (AL-0019); hasil diumumkan panitia dari halaman admin.
 - Tidak ada export CSV (cukup lihat angka di admin / screenshot).
-- Tidak ada figur 3D (diganti ilustrasi 2D, AL-0002).
+- Tidak ada figur 3D (ilustrasi 2D, AL-0002).
 
 ## 4. Pengguna
 | Peran | Akses | Kebutuhan |
 |---|---|---|
-| Peserta | `vote.html` via QR (mobile) | Scan, konfirmasi, lihat terima kasih |
-| Penonton layar | `live.html` (proyektor/TV) | Lihat 2 QR + total live + reveal hasil |
-| Panitia/Admin | `admin.html` (URL tidak dipublikasikan + passphrase) | Buka/tutup voting, reset, simulasi (test), lihat angka |
+| Peserta | `vote.html?s=<slug>` via satu QR (mobile) | Lihat 2 pilihan beranimasi, pilih, kirim, lihat jumlah pemilih |
+| Penonton layar | `live.html?s=<slug>` (proyektor/TV, opsional) | Pertanyaan, 2 pilihan beranimasi, jumlah orang yang sudah memilih |
+| Panitia/Admin | `admin.html` (URL tidak dipublikasikan + passphrase) | Hasil per pilihan (live), buka/tutup, reset, simulasi (test), unduh QR |
 
 ## 5. User Flow
 **Peserta**
-1. Scan QR kiri/kanan → buka `vote.html?s=<slug>&o=<key>`.
-2. Halaman cek status sesi. Bila `open`: tampil pilihan sesuai QR + tombol besar **"Kirim pilihan"** + link kecil **"Bukan ini? Pilih [opsi lain]"**. (Param `o` kosong/salah → tampil dua tombol pilihan.)
-3. Tekan Kirim → layar **"Terima kasih! Pilihanmu: X. Lihat layar untuk hasilnya."**
-4. Scan lagi / reload → **"Kamu sudah memilih: X"**. Tidak ada suara kedua.
-5. Sesi `draft` → "Voting belum dibuka". Sesi `closed` → "Voting sudah ditutup".
+1. Scan QR → buka `vote.html?s=<slug>`.
+2. Bila `open`: tampil pertanyaan, **"N orang sudah memilih"**, dan dua kartu pilihan (Pilihan 1 / Pilihan 2) masing-masing dengan figur beranimasi. Ketuk satu kartu (tertandai ✓), lalu tekan **"Kirim pilihan"** (tombol aktif setelah memilih; pilihan bisa diganti sebelum kirim).
+3. Terkirim → **"Terima kasih! Suaramu sudah tercatat."** + kartu pilihanmu + "Hasil akan diumumkan oleh panitia." Jumlah pemilih ikut naik.
+4. Scan lagi / reload → **"Kamu sudah memilih"** + pilihannya. Tidak ada suara kedua.
+5. Sesi `draft` → "Voting belum dibuka" (halaman terbuka otomatis saat voting dimulai). Sesi `closed` → "Voting sudah ditutup".
+6. Tautan lama per pilihan (`&o=<key>`) masih berfungsi: pilihan itu sudah tertandai, tetap harus Kirim.
 
-Di balik layar (tak terlihat peserta): browser menyimpan **kode perangkat acak** di localStorage. Kode ini dikirim bersama vote ke fungsi database `cast_vote`, yang menolak kode yang sudah pernah dipakai di sesi itu.
+Di balik layar (tak terlihat peserta): browser menyimpan **kode perangkat acak** di localStorage. Kode ini dikirim bersama vote ke fungsi database `cast_vote`, yang menolak kode yang sudah pernah dipakai di sesi itu. Setelah admin reset, HP bisa memilih lagi (BUG-002).
 
-**Layar live**: QR **statis** (tidak berubah) sepanjang sesi, dari awal sampai akhir.
+**Layar besar** (tanpa QR):
 | Status sesi | Tengah layar |
 |---|---|
 | `draft` | "Voting segera dimulai" |
-| `open` | Indikator LIVE + **total suara** (angka naik, pulse netral, tidak menunjukkan sisi mana yang bertambah) |
-| `closed` | **Reveal**: persentase + bar per opsi naik dari 0, pemenang di-highlight, ilustrasi sisi pemenang beranimasi; seri → "Seri" |
+| `open` | Indikator LIVE + **jumlah orang yang sudah memilih** (angka naik, pulse netral) |
+| `closed` | "Voting ditutup" + "Terima kasih!" + jumlah akhir + "Hasil akan diumumkan oleh panitia" |
+Kiri/kanan: label pilihan + figur beranimasi (keduanya selalu bergerak; tidak ada pemenang di layar).
 
-**Admin**: masuk passphrase → pilih sesi → **Buka voting** / **Tutup voting** (memicu reveal) → reset (konfirmasi ketik slug) → simulasi vote (hanya sesi test) → lihat angka per opsi.
+**Admin**: masuk passphrase → pilih sesi (TEST/ACARA) → lihat **hasil per pilihan (diperbarui otomatis)** → **Buka voting** / **Tutup voting** → unduh/salin **QR untuk peserta** → simulasi (hanya sesi test) → reset (konfirmasi ketik slug).
 
-**Hari-H (ringkas)**: H-1 uji di sesi test (simulasi + ≥ 6 HP, tutup untuk cek reveal, reset) → hari-H layar live sesi `wm-posture-live` (status draft) → admin Buka → peserta vote → admin Tutup → reveal.
+**Hari-H (ringkas)**: H-1 uji di sesi test (QR test, simulasi + ≥ 6 HP, tutup, cek angka admin, reset) → cetak QR sesi acara → hari-H (opsional) layar besar `live.html?s=wm-posture-live` → admin Buka → peserta vote → admin Tutup → panitia umumkan hasil dari admin.
 
 ## 6. Fitur & Kebutuhan Fungsional
 | ID | Fitur | Prioritas |
 |---|---|---|
-| F-01 | Halaman vote mobile dengan konfirmasi 1 ketukan, state: loading / pilih / mengirim / sukses / sudah vote / belum buka / ditutup / tidak ditemukan / error-retry | Must |
+| F-01 | Halaman vote mobile: 2 kartu pilihan berfigur + Kirim, state: loading / pilih / mengirim / sukses / sudah vote / belum buka / ditutup / tidak ditemukan / error-retry; jumlah pemilih | Must |
 | F-02 | 1 suara per perangkat: kode perangkat di localStorage + RPC `cast_vote` + UNIQUE (session_id, voter_token) | Must |
-| F-03 | Layar live: total suara realtime (Supabase Realtime pada `vote_sessions`) + fallback polling 2 dtk | Must |
-| F-04 | QR statis berlogo WM di tengah (error correction H, logo ≤ 22% lebar QR) | Must |
-| F-05 | Reveal hasil saat `closed`; angka per opsi tidak bisa diakses publik selama `open` | Must |
-| F-06 | Ilustrasi postur 2D (SVG) per opsi dengan animasi pose | Must |
+| F-03 | Layar besar: jumlah pemilih realtime (Supabase Realtime pada `vote_sessions`) + fallback polling 2 dtk | Must |
+| F-04 | Satu QR berlogo WM per sesi (error correction H, logo ≤ 22% lebar QR, zona sepi), diunduh dari admin | Must |
+| F-05 | Hasil per pilihan **hanya** lewat RPC admin berpassphrase; tidak bisa diakses publik di status apa pun | Must |
+| F-06 | Ilustrasi postur 2D (SVG) per opsi dengan animasi pose (HP + layar besar) | Must |
 | F-07 | Mode test: sesi `is_test`, simulasi vote, reset | Must |
-| F-08 | Admin: buka/tutup, reset, lihat angka, passphrase | Must |
+| F-08 | Admin: hasil live, buka/tutup, reset, QR, passphrase | Must |
 | F-09 | Pakai Design Kit lokal (warna, font, logo) | Must |
-| F-10 | Suara efek saat reveal (default mati) | Could |
 
-## 7. Spesifikasi Layar Live (16:9, juga tahan 4:3 dan 21:9)
-- **Kiri**: QR opsi 1 (min 28% tinggi layar), label, ilustrasi pose `bungkuk`.
-- **Kanan**: mirror, QR opsi 2, ilustrasi pose `belakang`.
-- **Tengah**: judul/pertanyaan, status, total suara besar.
-- **Event vote (open)**: angka total tween 600 ms + pulse netral di tengah. Tidak ada efek per sisi (agar hasil tidak bocor).
+## 7. Spesifikasi Layar Besar (16:9, juga tahan 4:3 dan 21:9)
+- **Kiri**: "Pilihan 1", label, ilustrasi pose `bungkuk` (mengisi sisa tinggi).
+- **Kanan**: mirror, "Pilihan 2", ilustrasi pose `belakang`.
+- **Tengah**: logo, judul/pertanyaan, status, jumlah orang yang sudah memilih (besar), petunjuk.
+- **Event vote (open)**: angka tween 600 ms + pulse netral di tengah. Tidak ada efek per sisi.
 - **Burst handling**: update realtime digabung per `requestAnimationFrame`.
-- **Reveal (closed)**: bar & persen tumbuh ±1,2 dtk, pemenang di-highlight; reduced-motion → langsung tampil angka akhir. Bila sesi dibuka lagi → hasil disembunyikan lagi.
 - Tombol fullscreen, kursor otomatis hilang 3 dtk, `prefers-reduced-motion` dihormati.
 
 ## 8. Spesifikasi Ilustrasi 2D
 - SVG inline buatan sendiri (tanpa aset eksternal wajib), segmen berhirarki: pelvis → lumbar → thoracic → neck → head; lengan; kaki.
-- Pose di `src/figure/posture.config.ts` (sudut segmen dalam derajat) agar mudah disetel setelah materi diterima:
+- Pose di `src/figure/posture.config.ts` (sudut segmen dalam derajat):
   - `netral`: tegak.
-  - `bungkuk`: fleksi ke depan (target awal ±45°), kepala turun.
-  - `belakang`: condong ke belakang (target awal ±20°), pinggul maju, dada terbuka.
-- Animasi loop netral → pose → netral via `transform` SVG (rAF/CSS), pause saat tab tersembunyi; reduced-motion → pose statis.
-- Warna dari Design Kit; garis tegas agar jelas dari jauh.
+  - `bungkuk`: fleksi ke depan, kepala turun.
+  - `belakang`: condong ke belakang, pinggul maju, dada terbuka.
+- Animasi loop netral → pose → netral (rAF), pause saat tab tersembunyi; reduced-motion → pose statis.
+- Warna dari Design Kit; garis tegas agar jelas dari jauh dan di layar HP.
 
 ## 9. Keamanan & Batasan
 - Anon key Supabase bersifat publik; keamanan ada di **RLS + grant + RPC** (RLS-Policies.md). `service_role` key **dilarang** ada di repo/frontend.
-- Tabel `votes` **tertutup total** untuk publik (tidak bisa baca/tulis langsung). Vote hanya lewat RPC `cast_vote` yang mengecek: sesi ada & `open`, opsi valid milik sesi, kode perangkat belum dipakai.
-- Publik hanya bisa membaca `vote_sessions` (termasuk `total_votes`) dan `vote_options`. Angka per opsi hanya lewat `get_results` (sesi `closed`) atau RPC admin.
+- Tabel `votes` **tertutup total** untuk publik. Vote hanya lewat RPC `cast_vote` yang mengecek: sesi ada & `open`, opsi valid milik sesi, kode perangkat belum dipakai.
+- Publik hanya bisa membaca `vote_sessions` (termasuk `total_votes`, `reset_count`) dan `vote_options`. Angka per opsi **hanya** lewat RPC admin (`admin_get_results`); `get_results` tidak lagi di-grant ke publik (0007).
 - Admin lewat RPC `SECURITY DEFINER` + passphrase ter-hash (bcrypt) di DB; salah passphrase ditunda 1 dtk.
-- **Batasan 1 suara**: hilang jika peserta hapus data browser / incognito / pindah browser/HP. Diterima untuk acara internal; panitia mengumumkan "scan sekali saja".
-- **Batasan spam**: orang yang paham teknis bisa memanggil `cast_vote` berulang dengan kode acak lewat skrip. Diterima untuk acara internal (tidak ada data sensitif); admin bisa memantau angka.
+- **Batasan 1 suara**: hilang jika peserta hapus data browser / incognito / pindah browser/HP. Diterima untuk acara internal.
+- **Batasan spam**: orang yang paham teknis bisa memanggil `cast_vote` berulang dengan kode acak lewat skrip. Diterima (acara internal); admin memantau angka.
 - Tidak butuh Anonymous Sign-in maupun pengaturan rate limit Auth.
 
 ## 10. Non-Fungsional
 | Aspek | Target |
 |---|---|
 | Kapasitas | 200 peserta, burst ±100 vote/menit |
-| Latensi vote→layar | < 2 dtk (p95) |
+| Latensi vote→layar besar | < 2 dtk (p95) |
+| Beban polling HP | 1 request/10 dtk per HP yang terbuka (berhenti saat tab tersembunyi) |
 | Waktu muat vote.html | < 2 dtk di 4G, JS vote ≤ 150 KB gzip |
-| Browser | Chrome/Safari mobile 2 versi terakhir; live di Chrome desktop |
+| Browser | Chrome/Safari mobile 2 versi terakhir; layar besar di Chrome desktop |
 | Bahasa UI | Indonesia |
 | Hosting | GitHub Pages (static), Supabase free tier |
 
 ## 11. Metrik Keberhasilan
 - 0 vote ganda dari perangkat yang sama pada uji coba.
-- Simulasi 200 vote: layar tetap ≥ 45 fps, total akhir == jumlah di DB.
+- Simulasi 200 vote: layar tetap ≥ 45 fps, total akhir == jumlah di DB == jumlah di admin.
 - ≥ 95% HP uji (iOS + Android, ≥ 6 perangkat) berhasil vote dari scan pertama.
-- QR berlogo terbaca ≥ 95% dari jarak ±5 m di layar proyektor (uji nyata).
-- Selama `open`, angka per opsi tidak bisa diambil lewat API publik.
+- QR cetak terbaca dari scan pertama oleh kamera bawaan & Google Lens.
+- Angka per opsi tidak bisa diambil lewat API publik di status apa pun.
 
-## 12. Open Questions (menunggu materi/keputusan)
-1. Teks pertanyaan voting dan copy final (placeholder: `{{PERTANYAAN_VOTING}}`).
-2. Ilustrasi berdiri atau duduk? (default: berdiri).
-3. Konten edukasi setelah vote / setelah reveal (jika ada) dan sumbernya.
-4. Nama repo GitHub / domain final (menentukan `base` Vite dan URL di QR) — **wajib sebelum uji QR**.
+## 12. Open Questions
+1. Konten edukasi setelah vote (jika ada) dan sumbernya.
+2. Ukuran/penempatan QR cetak ("kotak") di lokasi acara.
 
 ## 13. Risiko
 | Risiko | Dampak | Mitigasi |
 |---|---|---|
-| Kamera menangkap QR yang salah (2 QR satu layar) | Salah pilih | Konfirmasi "Kirim pilihan" + link ganti opsi sebelum kirim |
+| Salah ketuk pilihan | Salah pilih | Pilihan tertandai ✓ dan bisa diganti; baru tercatat setelah "Kirim pilihan" |
 | Spam `cast_vote` via skrip | Angka tidak akurat | Diterima (acara internal); pantau angka admin; reset bila perlu |
 | Supabase free project ter-pause | Semua gagal | Buka dashboard H-1 dan hari-H; health check di README |
-| QR dengan logo tidak terbaca | Vote macet | Error correction H, logo kecil, kontras tinggi, uji jarak |
+| QR dengan logo tidak terbaca | Vote macet | Error correction H, logo kecil, zona sepi, kontras tinggi, uji cetak |
 | Webview scanner (in-app) memakai storage terpisah | Bisa vote lagi dari app lain | Diterima; uji scanner bawaan iOS/Android + Google Lens |
 | Regresi saat tambah fitur | Fitur lama rusak | Wajib baca/isi `Audit-log.md`, jalankan regression checklist |

@@ -11,22 +11,22 @@ Tujuan: **memori proyek**. Dibaca di awal sesi dan ditulis setelah setiap peruba
 ---
 
 ## §1 Regression Checklist (jalankan sesuai area yang disentuh)
-> Versi 2 (AL-0002). Ditulis ulang sebelum ada tes yang dijalankan; ID lama v1 tidak dipakai lagi.
+> Versi 3 (AL-0019): R-01, R-02, R-06, R-09, R-10, R-12, R-18 disesuaikan dengan konsep satu QR & hasil hanya di admin. ID tetap.
 
 **Vote**
-- [ ] R-01 Scan QR kiri → tampil "bungkuk" + Kirim → tercatat, `total_votes` +1.
-- [ ] R-02 Scan QR kanan → tampil "belakang" + Kirim → tercatat.
+- [ ] R-01 Scan QR tunggal → 2 kartu pilihan berfigur + jumlah pemilih; pilih 1 + Kirim → tercatat, `total_votes` +1.
+- [ ] R-02 Pilih 2 + Kirim → tercatat; jumlah pemilih di HP ikut naik (≤ 10 dtk untuk suara orang lain).
 - [ ] R-03 Scan/reload kedua, atau Kirim ditekan 2× cepat → "Kamu sudah memilih: X", total tidak bertambah.
 - [ ] R-04 Sesi `draft` dan `closed` → pesan benar, tidak ada insert.
 - [ ] R-05 Offline/error → pesan + coba lagi; retry tidak membuat vote ganda.
-- [ ] R-06 "Bukan ini? Pilih [opsi lain]" mengganti pilihan sebelum kirim; param `o` kosong/salah → tampil dua tombol.
+- [ ] R-06 Kirim nonaktif sebelum memilih; ketuk pilihan lain mengganti tanda ✓ sebelum kirim; tautan lama `&o=` hanya menandai (tidak auto-kirim).
 **Live**
 - [ ] R-07 Vote baru → total di layar naik < 2 dtk.
 - [ ] R-08 Channel Realtime putus → polling mengambil alih.
-- [ ] R-09 Selama `open`: tidak ada angka per opsi di layar maupun di network; `get_results` = 0 baris.
-- [ ] R-10 `closed` → reveal tampil, persen total 100%, seri tampil "Seri"; dibuka lagi → hasil tersembunyi lagi.
+- [ ] R-09 Di status apa pun: tidak ada angka per opsi di HP/layar besar maupun di network publik; `get_results` ditolak untuk anon (0007).
+- [ ] R-10 `closed` → layar besar "Voting ditutup" + "Terima kasih!" + jumlah akhir (tanpa hasil); HP "Voting sudah ditutup"; dibuka lagi → kembali normal.
 - [ ] R-11 Simulasi 200 vote → layar mulus (≥ 45 fps), total layar == DB.
-- [ ] R-12 QR berlogo terbaca (kedua sisi) dari jarak uji; QR tidak berubah sepanjang sesi.
+- [ ] R-12 QR tunggal dari admin (PNG, zona sepi) terbaca kamera bawaan & Google Lens; link tanpa `&o=`.
 **Ilustrasi 2D**
 - [ ] R-13 Pose netral/bungkuk/belakang benar; loop mulus; reduced-motion → statis.
 - [ ] R-14 Tidak ada leak timer/listener (10 menit).
@@ -35,7 +35,7 @@ Tujuan: **memori proyek**. Dibaca di awal sesi dan ditulis setelah setiap peruba
 - [ ] R-16 Tidak ada secret di diff/build (`git grep -i service_role`, cek `.env` tidak ter-commit).
 - [ ] R-17 anon tidak bisa baca/tulis `votes`; publication Realtime hanya `vote_sessions`.
 **Admin**
-- [ ] R-18 Passphrase salah ditolak (delay); reset sesi live open ditolak; simulasi hanya sesi test; angka admin == reveal.
+- [ ] R-18 Passphrase salah ditolak (delay); reset sesi live open ditolak; simulasi hanya sesi test; total angka admin == jumlah di layar besar == DB.
 **Build**
 - [ ] R-19 `typecheck` dan `build` lulus; vote.html JS ≤ 150 KB gzip; base path Pages benar.
 
@@ -77,8 +77,8 @@ Format per bug:
 - **KR-03** Project Supabase free bisa ter-pause saat tidak aktif → cek H-1.
 - **KR-04** Burst Realtime tanpa coalescing membuat render patah-patah → wajib `requestAnimationFrame`.
 - **KR-05** Logo QR terlalu besar → QR tak terbaca → batas ≤ 22% + error correction H.
-- **KR-06** (AL-0002) Dua QR satu layar → kamera menangkap QR yang salah → wajib konfirmasi "Kirim pilihan" + link ganti opsi; jangan kembalikan auto-submit.
-- **KR-07** (AL-0002) Angka per opsi bocor sebelum reveal → jangan pernah grant baca `votes`/tabel hitungan per opsi ke publik atau menambahkannya ke Realtime; cek R-09.
+- **KR-06** (AL-0002) Dua QR satu layar → kamera menangkap QR yang salah → wajib konfirmasi "Kirim pilihan" + link ganti opsi; jangan kembalikan auto-submit. _(AL-0019: tinggal satu QR; tetap wajib "Kirim pilihan" setelah memilih agar salah ketuk tidak langsung tercatat.)_
+- **KR-07** (AL-0002) Angka per opsi bocor → jangan pernah grant baca `votes`/tabel hitungan per opsi ke publik atau menambahkannya ke Realtime; cek R-09. _(AL-0019: berlaku di status apa pun, termasuk `closed`; jangan grant lagi `get_results` ke publik.)_
 - **KR-08** (AL-0002) Spam `cast_vote` dengan token acak via skrip → diterima untuk acara internal; pantau angka admin.
 - **KR-09** (AL-0006) Tool daftar API key Supabase (Composio `SUPABASE_GET_PROJECT_API_KEYS`) mengembalikan legacy `service_role` utuh walau tanpa `reveal` → **jangan dipanggil**. Ambil publishable key dari dashboard atau by id. Legacy API keys **sudah dinonaktifkan** oleh user (AL-0010); bila suatu saat di-enable lagi, anggap `service_role` lama bocor → rotasi JWT secret dulu.
 
@@ -98,6 +98,45 @@ Format per entri:
 - Bug terkait: BUG-XXX / -
 - Catatan untuk sesi berikutnya:
 ```
+
+### AL-0021 — 2026-12-18 — [FEAT] Konsep satu QR: HP pilih 1/2 berfigur + jumlah pemilih; layar besar tanpa QR & reveal; QR di admin
+- Jenis: FEAT (perubahan besar sesuai AL-0019)
+- Fase/ID rencana: P3/P4/P6 (revisi konsep)
+- File disentuh: src/pages/vote.ts, src/styles/vote.css, src/pages/live.ts, src/styles/live.css, src/styles/figure.css (baru, dipindah dari live.css), src/pages/admin.ts, src/styles/admin.css, src/lib/admin.ts, src/lib/qr.ts (+test), src/lib/results.ts (hapus `fetchResults`), src/lib/vote.ts (teks), scripts/e2e-vote.mjs, scripts/e2e-live.mjs, scripts/e2e-admin.mjs, scripts/rls-smoke.mjs (S08), supabase/checks/security_tests.sql (13, 16), docs (PRD v0.3, AGENTS.md, Data-model, Schema, RLS, Migration, design-notes, implementation_plan, README), Audit-log
+- Ringkasan:
+  - **HP** (`vote.html?s=<slug>`): pertanyaan + pil "N orang sudah memilih" + 2 kartu pilihan berfigur beranimasi (Pilihan 1/2). Ketuk → ✓ (bisa diganti, tanpa membangun ulang halaman) → "Kirim pilihan" (nonaktif sebelum memilih). Terima kasih/sudah memilih menampilkan kartu "Pilihanmu" + "Hasil akan diumumkan oleh panitia". Jumlah dipoll tiap 10 dtk (berhenti saat tab tersembunyi) dan juga mendeteksi sesi dibuka/ditutup (draft → terbuka otomatis). Tautan lama `&o=` hanya menandai pilihan.
+  - **Layar besar**: tanpa QR, tanpa reveal/bar/pemenang. Tengah: logo, judul, pertanyaan, badge, "N orang sudah memilih" (realtime + pulse netral), petunjuk. Closed → "Terima kasih!" + "Hasil akan diumumkan oleh panitia". Kedua figur selalu beranimasi; figur kini mengisi ±70% tinggi layar.
+  - **Admin**: kartu "QR untuk peserta" (QR tunggal, link, **Unduh QR (PNG)** 1200 px + zona sepi 120 px, **Salin link**); teks status "Tutup voting" (tanpa "tampilkan hasil"); catatan bahwa HP & layar hanya melihat jumlah.
+  - Gaya figur dipindah ke `figure.css` (dipakai HP & layar besar). `voteUrl` kini tanpa `o` secara default; `renderQr` mengembalikan objek QR (untuk unduh) + parameter zona sepi.
+- Alasan: permintaan user (AL-0019).
+- Dampak ke fitur lain / risiko regresi: halaman vote kini memuat figur (± 2 KB gzip) dan polling 1 req/10 dtk per HP terbuka (200 HP ≈ 20 req/dtk, ringan untuk PostgREST); tetap tanpa Realtime/supabase-js. `qr-code-styling` pindah dari bundle live ke admin. BUG-001 (Realtime) & BUG-002 (reset_count) tidak tersentuh dan tesnya tetap lulus.
+- Tes dijalankan & hasil: `typecheck` + `build` lulus (vote ±7 KB gzip total, live 59 KB, admin 19 KB; R-19). Unit **70/70**. Smoke **14/14** (S08 baru: `get_results` ditolak untuk publik; R-15). Migration 0001–0007 + `security_tests.sql` di Postgres 18 lokal: **19 PASS, 0 FAIL**. E2E vote **18/18** (R-01..R-06 versi baru, E1b figur bergerak, E3b/E3c jumlah naik termasuk suara orang lain ≤ 12 dtk, E8 tautan lama, E8b/E8c BUG-002, E11 tanpa Realtime/get_results/admin). E2E layar **20/20** (tanpa QR, L4 realtime 510 ms, L9–L11 closed tanpa angka per pilihan & figur tetap bergerak, L18 4 rasio tanpa overflow, figur ≥ 69% tinggi, L6 tanpa get_results/admin). E2E admin **20/20** (M2b QR tanpa `o`, M2d PNG valid terunduh). Screenshot HP terang/gelap, layar open/closed, admin, PNG QR dicek.
+- Bug terkait: BUG-001, BUG-002 (regresi dicek, lulus).
+- Catatan untuk sesi berikutnya: QR dari admin memakai origin tempat admin dibuka → unduh QR acara dari alamat GitHub Pages. Uji cetak QR + HP fisik masuk P7. Figur siluet (permintaan user sebelumnya) dikerjakan terpisah.
+
+### AL-0020 — 2026-12-18 — [DB] Migration 0007: `get_results` tidak lagi publik (hasil hanya untuk admin)
+- Jenis: DB
+- Fase/ID rencana: AL-0019
+- File disentuh: supabase/migrations/20261218100600_results_admin_only.sql (**sudah dijalankan** di Supabase via Composio), docs/Migration.md (blok 0007, tabel file, urutan), docs/Schema.md, docs/RLS-Policies.md (matriks, grant, ancaman, tes 13/16), supabase/checks/security_tests.sql, scripts/rls-smoke.mjs
+- Ringkasan: `revoke execute on function public.get_results(text) from anon, authenticated`. Fungsi tetap ada (rollback = grant kembali). Tidak ada perubahan tabel/policy.
+- Alasan: hasil per pilihan hanya boleh dilihat admin, juga setelah ditutup (AL-0019).
+- Dampak ke fitur lain / risiko regresi: layar besar versi lama (sebelum AL-0021) akan menunggu reveal tanpa hasil; versi baru tidak memanggil `get_results`. Admin memakai `admin_get_results` (tidak berubah).
+- Tes dijalankan & hasil: Supabase: ACL `get_results` = `{postgres=X/postgres}`; `has_function_privilege` anon/authenticated = false; `cast_vote` & `admin_get_results` tetap bisa dipanggil anon. Smoke S08 (REST nyata): 42501 untuk sesi open & draft. Lokal: 19/19.
+- Bug terkait: -
+
+### AL-0019 — 2026-12-18 — [DECISION] Ganti konsep: satu QR, pilih di HP, hasil hanya di admin
+- Jenis: DECISION (oleh user, menggantikan bagian AL-0002 yang bertentangan)
+- Fase/ID rencana: revisi P3/P4/P6
+- File disentuh: docs/PRD.md (v0.3), AGENTS.md, Audit-log (checklist v3, KR-06/KR-07)
+- Ringkasan keputusan (kata user: "user akan scan di kotak itu, lalu langsung pilih aja 1 atau 2 … tetap ada pilihan dan animasinya … tetap ada fitur berapa orang yg udah milih di sisi user, tapi hasil dari vote cuma di admin aja"):
+  1. Satu QR per sesi (dicetak/ditaruh di "kotak"); tidak ada QR per pilihan dan tidak ada QR di layar besar.
+  2. HP: pilih 1 atau 2 (kartu dengan animasi postur) → kirim. HP menampilkan jumlah orang yang sudah memilih.
+  3. Hasil per pilihan **hanya** di admin, di status apa pun (tidak ada reveal publik).
+  4. Layar besar tetap ada (opsional): pilihan + animasi + jumlah pemilih.
+- Tafsiran agent (user sedang tidak di tempat, memberi izin penuh "sampai jadi"; mudah diubah bila keliru): (a) tetap ada tombol "Kirim pilihan" setelah memilih (ketukan tak sengaja tidak langsung tercatat, suara tidak bisa diubah); (b) QR diunduh dari admin sebagai PNG siap cetak; (c) layar besar dipertahankan tanpa QR; (d) `get_results` dicabut dari publik di DB, bukan hanya disembunyikan di UI.
+- Alasan: permintaan user; alur lebih sederhana untuk peserta.
+- Dampak: PRD §1/§5/§6/§7, AGENTS (aturan hasil & halaman vote), checklist R-01/02/06/09/10/12/18, KR-06/KR-07 diperbarui.
+- Bug terkait: -
 
 ### AL-0018 — 2026-12-18 — [FEAT] P6 Halaman admin: login, angka per opsi live, buka/tutup, simulasi, reset
 - Jenis: FEAT

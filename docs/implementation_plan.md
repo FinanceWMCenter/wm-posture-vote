@@ -1,6 +1,8 @@
 # Implementation Plan — WM Posture Vote
 
-Kerjakan **berurutan**. Tiap fase punya *gate*: jangan lanjut sebelum lulus. Setelah tiap fase: update Audit-log.md. Versi rencana: AL-0002 (2D, cast_vote, reveal).
+Kerjakan **berurutan**. Tiap fase punya *gate*: jangan lanjut sebelum lulus. Setelah tiap fase: update Audit-log.md. Versi rencana: AL-0002 (2D, cast_vote), konsep diubah AL-0019 (satu QR, tanpa reveal publik, hasil hanya admin).
+
+> **AL-0019 (perubahan konsep oleh user):** P4 tidak lagi punya QR & reveal di layar; P3 menjadi 2 kartu pilihan berfigur + jumlah pemilih; QR tunggal diunduh dari admin (P6). Gate lama yang menyebut QR di layar/reveal tidak berlaku.
 
 | Fase | Fokus | Perkiraan |
 |---|---|---|

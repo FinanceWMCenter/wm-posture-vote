@@ -18,12 +18,12 @@
     cursor: none !important;
 }
 
-/* Baris: eyebrow, label, QR, ilustrasi. Sisi kiri & kanan memakai subgrid agar label dan QR selalu
+/* Baris: eyebrow, label, ilustrasi. Sisi kiri & kanan memakai subgrid agar label dan figur selalu
    sejajar walau label beda jumlah baris; kolom tengah membentang semua baris. */
 .live-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
     column-gap: clamp(1rem, 2.5vw, 3rem);
     row-gap: clamp(0.4rem, 1.4vh, 1rem);
     height: 100%;
@@ -43,10 +43,6 @@
     padding: clamp(0.75rem, 2.5vh, 1.75rem) clamp(0.75rem, 1.5vw, 1.5rem);
     background: color-mix(in srgb, var(--slot) 8%, var(--card));
     text-align: center;
-    transition:
-        opacity 400ms ease,
-        transform 400ms ease,
-        box-shadow 400ms ease;
 }
 .live-side[data-slot='1'] {
     --slot: var(--viz-1);
@@ -71,61 +67,7 @@
     text-wrap: balance;
 }
 
-/* QR dan hasil berbagi slot yang sama: saat reveal QR memudar, hasil muncul, tanpa geser tata letak. */
-.live-qr-slot {
-    position: relative;
-    width: clamp(10rem, 34vh, 26rem);
-    max-width: 100%;
-    aspect-ratio: 1;
-    flex: none;
-}
-.live-qr-tile {
-    /* Kotak putih di belakang QR = --card tema terang (design-notes.md §QR): modul gelap di atas terang. */
-    --qr-tile: #ffffff;
-    position: absolute;
-    inset: 0;
-    border-radius: var(--radius-xl);
-    padding: 5%;
-    background: var(--qr-tile);
-    box-shadow: var(--shadow-lg);
-    transition: opacity 500ms ease;
-}
-.live-qr,
-.live-qr > svg,
-.live-qr > canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-.live-result {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.25em;
-    border: 2px solid var(--slot);
-    border-radius: var(--radius-xl);
-    background: color-mix(in srgb, var(--slot) 14%, var(--card));
-    opacity: 0;
-    transition: opacity 500ms ease;
-    pointer-events: none;
-}
-.live-result-pct {
-    font-size: clamp(3rem, 13vh, 9rem);
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    color: var(--slot);
-}
-.live-result-count {
-    color: var(--muted-foreground);
-    font-size: clamp(1rem, 2.8vh, 1.8rem);
-    font-variant-numeric: tabular-nums;
-}
-
-/* Ilustrasi postur (P5, src/figure/). Warna figur dari token: badan --viz-ink, tulang belakang & area pegal = warna slot. */
+/* Ilustrasi postur (src/figure/, gaya di figure.css). Mengisi sisa tinggi sisi. */
 .live-figure {
     position: relative;
     width: 100%;
@@ -136,39 +78,6 @@
     inset: 0;
     width: 100%;
     height: 100%;
-}
-.fig-body {
-    fill: none;
-    stroke: var(--viz-ink);
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-.fig-arm {
-    stroke: color-mix(in srgb, var(--viz-ink) 82%, var(--card));
-}
-.fig-head {
-    fill: var(--viz-ink);
-}
-.fig-eye {
-    fill: var(--card);
-}
-.fig-ground {
-    fill: var(--viz-grid);
-}
-.fig-spine {
-    fill: none;
-    stroke: var(--slot);
-    stroke-width: 7;
-    stroke-linecap: round;
-    stroke-dasharray: 0 10;
-}
-.fig-strain {
-    fill: var(--slot);
-    opacity: 0;
-    filter: blur(6px);
-}
-.live-side.is-loser .fig {
-    opacity: 0.7;
 }
 
 /* ---------- Tengah ---------- */
@@ -276,64 +185,6 @@
     font-size: clamp(0.95rem, 2.6vh, 1.6rem);
 }
 
-/* Bar tarik-tambang saat reveal: dua segmen tumbuh dari tepi masing-masing. */
-.live-bar {
-    display: flex;
-    justify-content: space-between;
-    width: 100%;
-    height: clamp(1rem, 3.2vh, 2rem);
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--viz-grid);
-}
-.live-bar-seg {
-    width: 0;
-    height: 100%;
-    transition: width 1200ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.live-bar-seg[data-slot='1'] {
-    background: var(--viz-1);
-}
-.live-bar-seg[data-slot='2'] {
-    background: var(--viz-2);
-}
-.live-winner {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.15em;
-    margin: 0;
-    min-height: 1.3em;
-    font-size: clamp(1.2rem, 4vh, 2.6rem);
-    font-weight: 800;
-    text-wrap: balance;
-}
-
-.live-winner-eyebrow {
-    color: var(--muted-foreground);
-    font-size: 0.55em;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-}
-
-/* ---------- Status ---------- */
-.live-body[data-status='closed'] .live-qr-tile {
-    opacity: 0;
-}
-.live-body.is-revealed .live-result {
-    opacity: 1;
-}
-.live-side.is-winner {
-    box-shadow:
-        0 0 0 3px var(--slot),
-        var(--shadow-lg);
-    transform: scale(1.02);
-}
-.live-side.is-loser {
-    opacity: 0.55;
-}
-
 /* ---------- Operator (pojok kanan bawah) ---------- */
 .live-ops {
     position: fixed;
@@ -417,18 +268,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .live-side,
-    .live-qr-tile,
-    .live-result,
-    .live-bar-seg,
     .live-ops {
         transition: none;
     }
     .live-total.is-pulse::after,
     .live-body[data-status='open'] .live-badge-dot {
         animation: none;
-    }
-    .live-side.is-winner {
-        transform: none;
     }
 }

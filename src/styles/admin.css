@@ -259,3 +259,29 @@
         transition: none;
     }
 }
+
+/* QR tunggal untuk peserta: modul gelap di atas putih (sama dengan design-notes §QR), juga di tema gelap. */
+.admin-qr {
+    --qr-tile: #ffffff;
+    align-self: center;
+    width: min(100%, 15rem);
+    aspect-ratio: 1;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--qr-tile);
+    overflow: hidden;
+}
+.admin-qr > svg,
+.admin-qr > canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.admin-link {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    text-align: center;
+}

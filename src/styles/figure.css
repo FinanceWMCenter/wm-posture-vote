@@ -1,0 +1,32 @@
+/* Figur postur SVG (src/figure/). Dipakai layar live & halaman vote. Hanya token Design Kit.
+   Warna slot (--slot) diwarisi dari kartu/sisi pilihan: tulang belakang & area pegal = warna pilihan. */
+.fig-body {
+    fill: none;
+    stroke: var(--viz-ink);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.fig-arm {
+    stroke: color-mix(in srgb, var(--viz-ink) 82%, var(--card));
+}
+.fig-head {
+    fill: var(--viz-ink);
+}
+.fig-eye {
+    fill: var(--card);
+}
+.fig-ground {
+    fill: var(--viz-grid);
+}
+.fig-spine {
+    fill: none;
+    stroke: var(--slot);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-dasharray: 0 10;
+}
+.fig-strain {
+    fill: var(--slot);
+    opacity: 0;
+    filter: blur(6px);
+}

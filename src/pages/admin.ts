@@ -14,6 +14,7 @@ import {
   statusAction,
 } from '../lib/admin';
 import { isConfigured } from '../lib/config';
+import { renderQr, voteUrl } from '../lib/qr';
 import { h } from '../lib/dom';
 import { computeShares, leader } from '../lib/results';
 import { fetchAllSessions, fetchLiveState } from '../lib/session';
@@ -203,7 +204,7 @@ function buildPanel(s: SessionWithOptions, tabBadges: Map<string, HTMLElement>):
     h(
       'p',
       { class: 'wm-hint' },
-      'Angka per pilihan hanya tampil di halaman admin. Layar besar hanya menampilkan total sampai voting ditutup.',
+      'Angka per pilihan hanya tampil di halaman admin. HP peserta dan layar besar hanya menampilkan jumlah orang yang sudah memilih.',
     ),
     updated,
   );
@@ -258,7 +259,33 @@ function buildPanel(s: SessionWithOptions, tabBadges: Map<string, HTMLElement>):
     resetBtn,
   );
 
-  const cards: HTMLElement[] = [resultsCard, controlCard];
+  // QR tunggal untuk peserta (AL-0019): dicetak & ditaruh di kotak/meja, atau ditampilkan di layar.
+  const link = voteUrl(location.origin, BASE, sess.slug);
+  const qrBox = h('div', { class: 'admin-qr', role: 'img', 'aria-label': `QR menuju ${link}` });
+  // Zona sepi 120 px (±4 modul) agar QR cetak mudah dipindai.
+  const qr = renderQr(qrBox, link, `${BASE}assets/icon-512.png`, 1200, 120);
+  const dlBtn = h('button', { class: 'wm-btn wm-btn-primary', type: 'button' }, 'Unduh QR (PNG)');
+  dlBtn.addEventListener('click', () => {
+    void qr.download({ name: `qr-${sess.slug}`, extension: 'png' }).catch(() => setFlash('Gagal mengunduh QR. Coba lagi.', true));
+  });
+  const copyBtn = h('button', { class: 'wm-btn wm-btn-outline', type: 'button' }, 'Salin link');
+  copyBtn.addEventListener('click', () => {
+    navigator.clipboard
+      ?.writeText(link)
+      .then(() => setFlash('Link vote disalin.'))
+      .catch(() => setFlash('Tidak bisa menyalin otomatis. Salin link di bawah QR secara manual.', true));
+  });
+  const qrCard = h(
+    'section',
+    { class: 'wm-card admin-card' },
+    h('h2', { class: 'wm-card-title' }, 'QR untuk peserta'),
+    h('p', { class: 'wm-card-subtitle' }, 'Satu QR untuk semua peserta. Peserta scan, lalu memilih 1 atau 2 di HP.'),
+    qrBox,
+    h('p', { class: 'admin-link' }, link),
+    h('div', { class: 'admin-actions' }, dlBtn, copyBtn),
+  );
+
+  const cards: HTMLElement[] = [resultsCard, controlCard, qrCard];
 
   // Simulasi (sesi test saja; server juga menolak sesi lain)
   if (sess.is_test) {
@@ -349,7 +376,7 @@ function renderStatusBox() {
       no.disabled = true;
       await runAction(yes, 'Menyimpan…', async () => {
         await adminSetStatus(pass!, sessionId, act.to);
-        return act.to === 'closed' ? 'Voting ditutup. Hasil tampil di layar besar.' : 'Voting dibuka.';
+        return act.to === 'closed' ? 'Voting ditutup. Peserta tidak bisa memilih lagi.' : 'Voting dibuka.';
       });
       confirming = false;
       renderStatusBox();

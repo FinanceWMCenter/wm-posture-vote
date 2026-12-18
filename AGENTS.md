@@ -3,7 +3,7 @@
 > Butuh? **Ya**, karena banyak fase dan banyak sesi. File ini memastikan setiap sesi baru berperilaku sama dan tidak merusak fitur lama. Claude Code membaca `CLAUDE.md`; buat file `CLAUDE.md` berisi satu baris `@AGENTS.md` agar aturan ini otomatis terbaca.
 
 ## Proyek
-WM Posture Vote: website voting via scan QR + layar live (total realtime, reveal saat ditutup, ilustrasi postur 2D SVG, Supabase Realtime). Static di GitHub Pages, database Supabase. UI berbahasa Indonesia. Detail: `docs/PRD.md`.
+WM Posture Vote: website voting via **satu QR** → HP memilih 1 atau 2 (ilustrasi postur 2D SVG beranimasi) + layar besar opsional (jumlah pemilih realtime, tanpa QR, tanpa reveal). **Hasil per pilihan hanya di halaman admin** (AL-0019). Static di GitHub Pages, database Supabase. UI berbahasa Indonesia. Detail: `docs/PRD.md`.
 
 ## Urutan baca WAJIB di awal setiap sesi
 1. `docs/Audit-log.md` — baca **seluruh Bug Registry** dan **20 entri terakhir**.
@@ -23,7 +23,7 @@ WM Posture Vote: website voting via scan QR + layar live (total realtime, reveal
 - Setiap perubahan DB wajib update `Schema.md`, `RLS-Policies.md` (bila policy berubah), dan `Migration.md` di commit yang sama.
 - **Dilarang** menaruh `service_role` key, passphrase admin, atau hash-nya di repo, log, atau frontend. Hanya `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` yang boleh ada di build.
 - Tabel `votes` **tertutup total** untuk publik (tanpa grant). Vote hanya lewat RPC `cast_vote`. Jangan menambah `votes` ke Realtime.
-- Angka per opsi **tidak boleh** bisa diakses publik selama sesi `open`: hanya lewat `get_results` (sesi `closed`) atau RPC admin. Yang publik/Realtime hanya `vote_sessions.total_votes`.
+- Angka per opsi **tidak boleh** bisa diakses publik **di status apa pun** (AL-0019): hanya lewat RPC admin berpassphrase (`admin_get_results`). `get_results` tidak di-grant ke publik (0007) — jangan dikembalikan. Yang publik/Realtime hanya `vote_sessions.total_votes` (+ `reset_count`).
 - Jangan menyimpan IP, user-agent, atau data pribadi peserta. Kode perangkat (uuid acak di localStorage) tidak boleh ditautkan ke identitas apa pun.
 - Tidak ada `dangerouslySetInnerHTML`/`innerHTML` dengan data dari DB; gunakan `textContent`.
 
@@ -34,7 +34,7 @@ WM Posture Vote: website voting via scan QR + layar live (total realtime, reveal
 ## Stack & konvensi
 - Vite (multi-page: `index`, `vote`, `live`, `admin`) + TypeScript, `qr-code-styling`, `@supabase/supabase-js`. Tanpa `three` (ilustrasi 2D SVG, AL-0002).
 - `base` Vite mengikuti nama repo GitHub Pages. Semua path aset relatif terhadap `import.meta.env.BASE_URL`.
-- Halaman `vote` **tidak boleh** subscribe Realtime atau memuat library animasi berat (ringan untuk 200 HP).
+- Halaman `vote` **tidak boleh** subscribe Realtime atau memuat library animasi berat (ringan untuk 200 HP). Jumlah pemilih di HP lewat polling ringan (≥ 10 dtk, berhenti saat tab tersembunyi); figur SVG buatan sendiri (`src/figure/`) boleh.
 - Tanpa login/Anonymous Sign-in; klien Supabase memakai anon key saja.
 - Realtime update digabung per `requestAnimationFrame`.
 - Teks UI Indonesia; kode, nama variabel, dan komentar boleh Inggris.

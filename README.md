@@ -1,12 +1,12 @@
 # WM Posture Vote
 
-Voting sederhana via scan QR dengan layar live (total suara real-time, reveal hasil saat ditutup, ilustrasi postur 2D). Tanpa login. GitHub Pages + Supabase.
+Voting sederhana: peserta scan **satu QR**, memilih 1 atau 2 di HP (ilustrasi postur 2D beranimasi). HP dan layar besar hanya menampilkan jumlah orang yang sudah memilih; **hasil per pilihan hanya di halaman admin**. Tanpa login. GitHub Pages + Supabase.
 
 ## Halaman
 | Halaman | URL | Dipakai oleh |
 |---|---|---|
-| Vote | `/vote.html?s=<slug>&o=<key>` | Peserta (dari QR) |
-| Live | `/live.html?s=<slug>` | Layar proyektor |
+| Vote | `/vote.html?s=<slug>` | Peserta (dari satu QR; unduh QR di admin) |
+| Live | `/live.html?s=<slug>` | Layar proyektor (opsional, tanpa QR) |
 | Admin | `/admin.html` (jangan dibagikan) | Panitia |
 
 ## Setup
@@ -29,8 +29,8 @@ npm run typecheck
 npm run test        # unit test (vitest)
 npm run test:smoke  # smoke keamanan dari klien nyata (butuh .env); aman saat acara (tidak menulis)
 npm run test:smoke -- --write   # + 1 suara uji ke sesi test & ukur latensi Realtime
-npm run test:e2e:vote           # E2E halaman vote di Edge headless (npm run dev harus jalan; +2 suara uji)
-npm run test:e2e:live           # E2E layar live: realtime, reveal (respons tiruan), rasio layar (npm run dev; +1 suara uji)
+npm run test:e2e:vote           # E2E halaman vote di Edge headless (npm run dev harus jalan; +3 suara uji)
+npm run test:e2e:live           # E2E layar besar: realtime, status tiruan (tanpa hasil per pilihan), rasio layar (npm run dev; +1 suara uji)
 npm run test:e2e:admin          # E2E admin: passphrase salah (server nyata) + alur admin dengan RPC tiruan (npm run dev; DB tidak berubah)
 ```
 Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.html untuk semua path (dugaan: spasi di nama folder; belum dipastikan), padahal isi `dist/` benar. Untuk cek tampilan lokal, pakai `npm run dev`.
@@ -38,7 +38,7 @@ Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.h
 ## Layar live (operator)
 - Buka `live.html?s=wm-posture-live` (tanpa `?s=` → `wm-posture-live`). Tombol **Layar penuh** atau tombol **F**. Kursor dan tombol operator hilang setelah 3 dtk diam; gerakkan mouse untuk memunculkan lagi.
 - Pojok kanan bawah: **Tersambung (realtime)** = normal; **Mode cadangan: cek tiap 2 dtk** = Realtime gagal, angka tetap jalan lewat polling.
-- QR berisi alamat halaman live itu sendiri (origin + base). Jadi QR baru benar untuk HP setelah layar dibuka dari alamat GitHub Pages. Saat dev di `localhost`, QR menunjuk ke localhost (tidak bisa dibuka HP); untuk uji HP di jaringan lokal jalankan `npm run dev -- --host` lalu buka layar lewat IP laptop.
+- Layar besar **tidak** menampilkan QR (AL-0019). QR peserta diunduh dari halaman admin; isinya alamat dari tempat admin dibuka (origin + base). Jadi unduh QR dari admin di alamat GitHub Pages. Dari `localhost`, QR menunjuk ke localhost (tidak bisa dibuka HP).
 - Layar mencegah laptop tidur (Wake Lock) bila browser mendukung; tetap matikan sleep/screensaver di laptop acara.
 - Sesi uji menampilkan penanda **SESI TEST** di pojok kiri bawah.
 - Ilustrasi postur: sudut pose disetel di `src/figure/posture.config.ts` (komentar di file menjelaskan konvensi sudut).
@@ -61,19 +61,21 @@ Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.h
 ## Halaman admin
 Buka `/admin.html`, masukkan passphrase (hanya disimpan selama tab terbuka; muat ulang = masuk lagi).
 - **Tab sesi**: Sesi TEST (uji coba) dan Sesi ACARA. Pilihan tab tersimpan di URL (`?s=…`).
-- **Hasil sementara**: jumlah per pilihan, persen, dan total, diperbarui otomatis tiap 2 detik. Hanya di admin; layar besar tetap hanya menampilkan total sampai voting ditutup.
-- **Voting**: Buka / Tutup & tampilkan hasil / Buka lagi (selalu konfirmasi dua langkah). Tautan "Buka layar besar".
+- **Hasil sementara**: jumlah per pilihan, persen, dan total, diperbarui otomatis tiap 2 detik. Hanya di admin; HP peserta dan layar besar hanya menampilkan jumlah orang yang sudah memilih, juga setelah ditutup.
+- **Voting**: Buka / Tutup / Buka lagi (selalu konfirmasi dua langkah). Tautan "Buka layar besar".
+- **QR untuk peserta**: satu QR per sesi; **Unduh QR (PNG)** untuk dicetak, atau **Salin link**.
 - **Simulasi** (sesi test saja): tambah 1–500 suara palsu ke satu pilihan.
 - **Reset suara**: ketik slug sesi untuk konfirmasi. Sesi acara yang sedang terbuka tidak bisa di-reset (tutup dulu). Setelah reset, HP peserta bisa memilih lagi.
 
 ## Checklist hari-H
 - [ ] H-1: buka dashboard Supabase (cegah project ter-pause), cek `wm-posture-live` ada dan status `draft`.
-- [ ] Uji di perangkat & proyektor acara: animasi mulus, QR terbaca dari jarak peserta terjauh.
+- [ ] Unduh QR sesi ACARA dari admin (di alamat GitHub Pages), cetak, uji scan dari HP (kamera bawaan + Google Lens).
+- [ ] Uji di perangkat & proyektor acara (bila layar besar dipakai): animasi mulus.
 - [ ] Uji 6+ HP (iOS + Android), termasuk scanner bawaan kamera.
-- [ ] Sesi test: simulasi 200 vote → total cocok → tutup → cek reveal → reset.
+- [ ] Sesi test: simulasi 200 vote → total layar == admin → tutup → reset.
 - [ ] Layar live dibuka di `live.html?s=wm-posture-live` (status draft: "Voting segera dimulai").
 - [ ] Admin: **Buka voting** tepat saat mulai. Umumkan: "scan sekali saja, lalu tekan Kirim".
-- [ ] Admin: **Tutup voting** → layar menampilkan reveal hasil. Catat/screenshot angka di admin.
+- [ ] Admin: **Tutup voting** → umumkan hasil dari kartu "Hasil sementara" di admin (screenshot untuk arsip).
 - [ ] Setelah acara: ganti passphrase admin.
 
 ## Troubleshooting singkat
@@ -81,7 +83,6 @@ Buka `/admin.html`, masukkan passphrase (hanya disimpan selama tab terbuka; muat
 |---|---|
 | Peserta gagal vote | Status sesi `open`? Koneksi internet HP? Project Supabase aktif? |
 | Total di layar tidak bergerak | Status channel Realtime; fallback polling aktif? publication berisi `vote_sessions`? |
-| Reveal tidak muncul setelah ditutup | `get_results` dipanggil? status benar `closed`? |
 | "Sudah memilih" padahal belum | HP/browser sama dipakai orang lain sebelumnya; minta pakai HP sendiri |
 | Layar patah-patah | Tutup tab lain, cek GPU/driver, aktifkan reduced motion |
 

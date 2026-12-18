@@ -8,20 +8,27 @@ const QR_LIGHT = '#ffffff'; // --card (terang)
 /** Logo maksimal 22% lebar QR (KR-05). icon-512.png sudah berbingkai putih. */
 export const QR_LOGO_SIZE = 0.22;
 
-/** URL halaman vote untuk satu opsi. `origin` = origin halaman live (Pages/LAN/dev). */
-export function voteUrl(origin: string, baseUrl: string, slug: string, optionKey: string): string {
+/**
+ * URL halaman vote. Konsep sekarang (AL-0019): satu QR per sesi, tanpa `optionKey`; peserta memilih di HP.
+ * `optionKey` hanya untuk kompatibilitas tautan lama per pilihan.
+ */
+export function voteUrl(origin: string, baseUrl: string, slug: string, optionKey?: string): string {
   const u = new URL(`${baseUrl.replace(/\/?$/, '/')}vote.html`, origin);
   u.searchParams.set('s', slug);
-  u.searchParams.set('o', optionKey);
+  if (optionKey) u.searchParams.set('o', optionKey);
   return u.toString();
 }
 
-export function renderQr(container: HTMLElement, data: string, logoUrl: string, sizePx = 640): void {
+/**
+ * Render QR berlogo ke `container`; kembalikan objeknya (mis. untuk `download` PNG di admin).
+ * `marginPx` = zona sepi putih di sekeliling QR (wajib untuk QR cetak, ±4 modul); 0 bila wadah sudah berbingkai putih.
+ */
+export function renderQr(container: HTMLElement, data: string, logoUrl: string, sizePx = 640, marginPx = 0): QRCodeStyling {
   const qr = new QRCodeStyling({
     type: 'svg',
     width: sizePx,
     height: sizePx,
-    margin: 0,
+    margin: marginPx,
     data,
     image: logoUrl,
     qrOptions: { errorCorrectionLevel: 'H' },
@@ -33,4 +40,5 @@ export function renderQr(container: HTMLElement, data: string, logoUrl: string, 
   });
   container.replaceChildren();
   qr.append(container);
+  return qr;
 }

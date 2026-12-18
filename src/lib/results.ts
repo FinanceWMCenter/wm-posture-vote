@@ -1,5 +1,4 @@
-// Hasil per opsi (reveal) + turunan angka. Acuan: docs/Data-model.md §5.
-import { rpc } from './rest';
+// Turunan angka hasil per opsi (halaman admin; hasil tidak pernah publik, AL-0019). Acuan: docs/Data-model.md §5.
 import type { ResultRow } from './types';
 
 export interface Share {
@@ -42,9 +41,4 @@ export function leader(shares: Share[]): string | null {
   if (max === 0) return null;
   const top = shares.filter((s) => s.count === max);
   return top.length === 1 ? top[0].key : null;
-}
-
-/** Publik: hanya mengembalikan baris bila sesi closed (selain itu []). */
-export function fetchResults(slug: string): Promise<ResultRow[]> {
-  return rpc<ResultRow[]>('get_results', { p_slug: slug });
 }

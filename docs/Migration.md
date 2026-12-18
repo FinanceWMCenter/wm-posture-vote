@@ -352,6 +352,13 @@ end $$;
 Kolom baru ikut grant SELECT tabel `vote_sessions` yang sudah ada (anon boleh baca, tidak boleh ubah); `create or replace` mempertahankan ACL fungsi (EXECUTE anon/authenticated, tanpa public). Tidak ada policy baru. Reset via SQL manual juga wajib `update … set reset_count = reset_count + 1`.
 Rollback: jalankan ulang definisi `admin_reset_session` dari 0002 (tanpa baris `update … reset_count`), lalu `alter table public.vote_sessions drop column reset_count;`. Frontend lama tetap jalan tanpa kolom ini hanya bila `SESSION_COLS` dikembalikan.
 
+## 0007 — hasil per opsi hanya untuk admin (AL-0020, keputusan AL-0019)
+```sql
+revoke execute on function public.get_results(text) from anon, authenticated;
+```
+Konsep baru: tidak ada reveal publik; HP & layar besar hanya menampilkan `total_votes`. Hasil per opsi hanya lewat `admin_get_results` (passphrase). Fungsi `get_results` dipertahankan (tanpa grant publik). Tidak ada perubahan tabel/policy.
+Rollback: `grant execute on function public.get_results(text) to anon, authenticated;` (hanya bila reveal publik dikembalikan; frontend sekarang tidak memanggilnya).
+
 ## File migration
 | Blok | File |
 |---|---|
@@ -361,11 +368,12 @@ Rollback: jalankan ulang definisi `admin_reset_session` dari 0002 (tanpa baris `
 | 0004 | `supabase/migrations/20261218100300_realtime_seed.sql` |
 | 0005 | `supabase/migrations/20261218100400_question_text.sql` |
 | 0006 | `supabase/migrations/20261218100500_reset_count.sql` |
+| 0007 | `supabase/migrations/20261218100600_results_admin_only.sql` |
 
 File dibuat otomatis dari blok SQL di dokumen ini (isi identik) dan sudah diuji di Postgres 18 lokal dengan shim role/default privileges ala Supabase (AL-0004).
 
 ## Urutan eksekusi & verifikasi cepat
-1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 → 0005 → 0006 (satu file per Run), lalu langkah manual dashboard (passphrase).
+1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 (satu file per Run), lalu langkah manual dashboard (passphrase).
 2. Verifikasi: `select slug, status, total_votes from public.vote_sessions;` → 2 baris, total 0; `select count(*) from public.vote_options;` = 4.
 3. Jalankan `supabase/checks/security_tests.sql` → muncul pesan (berbentuk error, disengaja) `HASIL TES KEAMANAN: 19 PASS, 0 FAIL`.
 4. Fungsi admin dengan passphrase benar diverifikasi lewat UI admin (P6).

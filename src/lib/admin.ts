@@ -95,8 +95,8 @@ export function statusAction(status: SessionStatus): StatusAction {
     case 'draft':
       return { to: 'open', label: 'Buka voting', confirm: 'Buka voting sekarang? Peserta bisa langsung memilih.' };
     case 'open':
-      return { to: 'closed', label: 'Tutup voting & tampilkan hasil', confirm: 'Tutup voting sekarang? Hasil langsung tampil di layar besar.' };
+      return { to: 'closed', label: 'Tutup voting', confirm: 'Tutup voting sekarang? Peserta tidak bisa memilih lagi.' };
     case 'closed':
-      return { to: 'open', label: 'Buka lagi voting', confirm: 'Buka lagi voting? Hasil di layar besar disembunyikan lagi.' };
+      return { to: 'open', label: 'Buka lagi voting', confirm: 'Buka lagi voting? Peserta yang belum memilih bisa memilih lagi.' };
   }
 }

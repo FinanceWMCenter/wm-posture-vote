@@ -5,7 +5,7 @@
 //   sehingga alur login → angka live → buka/tutup → reset → simulasi bisa diuji tanpa passphrase asli
 //   dan tanpa mengubah DB. Passphrase asli diuji manual oleh user (R-18).
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -135,20 +135,31 @@ check('M1', 'login → dasbor sesi TEST, angka per opsi + total + unggul', okDas
 const leakCheck = await evaluate(`[JSON.stringify(localStorage), JSON.stringify(sessionStorage), location.href, document.cookie, [...document.querySelectorAll('input')].map(i => i.value).join('|')].join('#')`);
 check('M2', 'passphrase tidak ada di localStorage/sessionStorage/URL/cookie/input', !leakCheck.includes(MOCK_PASS) && (await evaluate('location.search')) === '?s=wm-posture-test');
 await shot('02-dasbor-test');
+const qrInfo = await evaluate(`({ svg: !!document.querySelector('.admin-qr svg'), link: document.querySelector('.admin-link')?.textContent })`);
+check('M2b', 'kartu QR tunggal: QR ter-render, link vote tanpa ?o= (satu QR untuk semua)', qrInfo.svg && qrInfo.link === new URL('/vote.html?s=wm-posture-test', BASE).toString(), JSON.stringify(qrInfo));
+check('M2c', 'tombol Unduh QR (PNG) & Salin link tersedia', (await btnDisabled('Unduh QR (PNG)')) === false && (await btnDisabled('Salin link')) === false);
+const DL = join(OUT, 'unduhan');
+rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true });
+await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DL });
+await clickText('Unduh QR (PNG)');
+let png = null;
+for (let i = 0; i < 50 && !png; i++) { await sleep(200); png = readdirSync(DL).find((f) => f === 'qr-wm-posture-test.png') ?? null; }
+const pngOk = !!png && readFileSync(join(DL, png)).subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) && statSync(join(DL, png)).size > 20000;
+check('M2d', 'Unduh QR → file qr-wm-posture-test.png (PNG valid)', pngOk, String(png));
 
 fake.bungkuk = 10;
 check('M3', 'angka ter-update otomatis ≤ 3 dtk tanpa reload', await waitFor(`document.querySelector('.admin-total-num').textContent === '11'`, 3500), await counts());
 
 // Status: konfirmasi dua langkah
 const before = calls.length;
-await clickText('Tutup voting & tampilkan hasil');
-const asked = (await q('.admin-confirm')) === 'Tutup voting sekarang? Hasil langsung tampil di layar besar.';
+await clickText('Tutup voting');
+const asked = (await q('.admin-confirm')) === 'Tutup voting sekarang? Peserta tidak bisa memilih lagi.';
 await clickText('Batal');
-check('M4', 'Tutup → minta konfirmasi; Batal → tidak mengirim apa pun', asked && !!(await clickText('Tutup voting & tampilkan hasil')) && calls.filter((c) => c.fn === 'admin_set_status').length === 0, `calls ${calls.length - before}`);
+check('M4', 'Tutup → minta konfirmasi; Batal → tidak mengirim apa pun', asked && !!(await clickText('Tutup voting')) && calls.filter((c) => c.fn === 'admin_set_status').length === 0, `calls ${calls.length - before}`);
 await clickText('Ya, lanjutkan');
 await waitFor(`document.querySelector('.admin-card-head .wm-badge')?.textContent === 'Voting ditutup'`);
 const sc = calls.find((c) => c.fn === 'admin_set_status');
-check('M5', 'Ya → admin_set_status(closed) untuk sesi yang benar; badge + tombol berubah', sc?.body.p_status === 'closed' && sc?.body.p_session === TEST.id && !!(await waitFor(`[...document.querySelectorAll('button')].some(b => b.textContent === 'Buka lagi voting')`)) && (await q('.admin-flash')) === 'Voting ditutup. Hasil tampil di layar besar.', JSON.stringify(sc));
+check('M5', 'Ya → admin_set_status(closed) untuk sesi yang benar; badge + tombol berubah', sc?.body.p_status === 'closed' && sc?.body.p_session === TEST.id && !!(await waitFor(`[...document.querySelectorAll('button')].some(b => b.textContent === 'Buka lagi voting')`)) && (await q('.admin-flash')) === 'Voting ditutup. Peserta tidak bisa memilih lagi.', JSON.stringify(sc));
 await shot('03-ditutup');
 
 // Status berubah dari tempat lain (admin lain) → ikut berubah lewat polling

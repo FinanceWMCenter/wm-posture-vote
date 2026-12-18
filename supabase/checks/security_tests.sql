@@ -126,13 +126,13 @@ begin
     raise warning 'FAIL 12: %', v; v_fail := v_fail + 1; v_failed := v_failed || ' 12';
   end if;
 
-  -- 13. get_results saat open → 0 baris (hasil tidak bocor)
-  select count(*) into v_n from public.get_results('wm-posture-test');
-  if v_n = 0 then
-    raise notice 'PASS 13: get_results kosong selama open'; v_pass := v_pass + 1;
-  else
-    raise warning 'FAIL 13: get_results mengembalikan % baris saat open', v_n; v_fail := v_fail + 1; v_failed := v_failed || ' 13';
-  end if;
+  -- 13. get_results tidak bisa dipanggil anon (0007: hasil hanya untuk admin)
+  begin
+    select count(*) into v_n from public.get_results('wm-posture-test');
+    raise warning 'FAIL 13: anon bisa memanggil get_results (% baris)', v_n; v_fail := v_fail + 1; v_failed := v_failed || ' 13';
+  exception when insufficient_privilege then
+    raise notice 'PASS 13: get_results ditolak untuk anon (open)'; v_pass := v_pass + 1;
+  end;
 
   -- 14. admin RPC dengan passphrase salah → 28000 + tertunda ±1 dtk
   v_t0 := clock_timestamp();
@@ -156,15 +156,19 @@ begin
 
   reset role;
 
-  -- 16. tutup sesi test (sebagai pemilik) → anon bisa lihat hasil, jumlah == total
+  -- 16. tutup sesi test (sebagai pemilik) → anon TETAP tidak bisa lihat hasil per opsi (0007)
   update public.vote_sessions set status = 'closed' where slug = 'wm-posture-test';
   set local role anon;
-  select coalesce(sum(vote_count), -1), count(*) into v_n, v_before from public.get_results('wm-posture-test');
-  select total_votes into v_after from public.vote_sessions where slug = 'wm-posture-test';
-  if v_before = 2 and v_n = v_after then
-    raise notice 'PASS 16: get_results tampil saat closed, jumlah == total_votes (%)', v_n; v_pass := v_pass + 1;
+  v_before := -1;
+  begin
+    select count(*) into v_before from public.get_results('wm-posture-test');
+  exception when insufficient_privilege then
+    v_before := 0;
+  end;
+  if v_before = 0 then
+    raise notice 'PASS 16: get_results tetap ditolak untuk anon saat closed'; v_pass := v_pass + 1;
   else
-    raise warning 'FAIL 16: baris=%, jumlah=%, total=%', v_before, v_n, v_after; v_fail := v_fail + 1; v_failed := v_failed || ' 16';
+    raise warning 'FAIL 16: anon bisa memanggil get_results saat closed (% baris)', v_before; v_fail := v_fail + 1; v_failed := v_failed || ' 16';
   end if;
 
   -- 17. setelah closed: token baru → not_open; token lama → already_voted
