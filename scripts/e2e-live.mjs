@@ -55,7 +55,7 @@ const viewport = (width, height) => send('Emulation.setDeviceMetricsOverride', {
 const q = (sel, prop = 'textContent') => evaluate(`document.querySelector(${JSON.stringify(sel)})?.${prop} ?? null`);
 const dump = () => evaluate(`(async () => JSON.stringify({ status: document.body.dataset.status, revealed: document.body.classList.contains('is-revealed'), winner: document.querySelector('.live-winner')?.textContent, headline: document.querySelector('.live-headline')?.textContent, conn: document.querySelector('.live-conn')?.textContent, vis: document.visibilityState, focus: document.hasFocus(), raf: await Promise.race([new Promise(r => requestAnimationFrame(() => r('ok'))), new Promise(r => setTimeout(() => r('STALL>1s'), 1000))]) }))()`);
 
-const figD = () => evaluate(`[...document.querySelectorAll('.live-side')].map(s => s.querySelector('.fig path.fig-body:nth-of-type(3)')?.getAttribute('d') ?? '')`);
+const figD = () => evaluate(`[...document.querySelectorAll('.live-side')].map(s => s.querySelector('.fig .fig-torso')?.getAttribute('d') ?? '')`);
 /** [kiri bergerak?, kanan bergerak?] dalam jendela ms. Disampel tiap 100 ms karena siklus punya jeda diam ±1,8 dtk. */
 const figMoving = async (ms = 3000) => { const a = await figD(); const moved = a.map(() => false); const end = Date.now() + ms; while (Date.now() < end && !moved.every(Boolean)) { await sleep(100); const b = await figD(); b.forEach((d, i) => { if (d !== a[i]) moved[i] = true; }); } return moved; };
 

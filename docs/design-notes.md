@@ -64,11 +64,13 @@ Tumpukan font bawaan perangkat (`--font-sans`), sama dengan sistem asli. Instrum
 - Ditutup: badge `is-warning` "Voting ditutup" + "Terima kasih!" + jumlah akhir; hasil per pilihan tidak pernah tampil.
 - Reduced motion: tanpa pulse/kedip; figur diam di pose penuh.
 
-## Ilustrasi postur (P5, AL-0014)
+## Ilustrasi postur (P5 AL-0014, siluet AL-0023)
 - Figur **berdiri, tampak samping**, SVG buatan sendiri (`src/figure/`). Kiri menghadap kanan, kanan dicerminkan → keduanya menghadap ke tengah.
-- Warna hanya token: badan `--viz-ink`, lengan sedikit lebih redup, mata `--card`, bayangan lantai `--viz-grid`; **tulang belakang** = titik-titik warna slot (`--viz-1`/`--viz-2`) di tepi punggung; **area pegal** = lingkaran blur warna slot di punggung bawah, opasitas naik mengikuti kedalaman pose.
-- Tulang belakang & area pegal digambar di atas lengan (gaya diagram) agar pesan utamanya tidak tertutup.
-- Garis tebal & ujung bulat agar terbaca dari jauh. Pose disetel di `src/figure/posture.config.ts`.
+- **Siluet orang** (AL-0023, permintaan user "gambar orangnya ga proper"): badan bervolume dari profil `TORSO` (lebar ke punggung/depan sepanjang tulang belakang), celana, sepatu, baju + lengan baju, lengan bawah & tangan, kepala dengan rambut, telinga, hidung, mata.
+- **Tulang belakang "x-ray"**: jalur warna kartu (sedikit bernuansa slot) di dalam badan dekat permukaan punggung, di atasnya ruas-ruas putus-putus warna slot (`--viz-1`/`--viz-2`). **Area pegal** = lingkaran blur warna slot di punggung bawah, opasitas naik mengikuti kedalaman pose.
+- Warna hanya campuran token (`color-mix` dari `--viz-ink`, `--card`, `--foreground`/`--background`), variabel `--fig-*` di `figure.css`; mode gelap memakai campuran terbalik agar kulit tetap paling terang dan rambut/sepatu paling gelap. Bayangan lantai `--viz-grid`.
+- Sendi bahu digeser 4 unit ke depan garis tulang belakang (`shoulderForward`) sehingga lengan tidak menutupi ruas; ruas digambar di atas baju (gaya x-ray).
+- Bentuk tebal & ujung bulat agar terbaca dari jauh. Pose disetel di `src/figure/posture.config.ts`.
 - Penyetelan dari target awal PRD §8: `bungkuk` dada ±46° (sesuai target ±45°); `belakang` dada ±32° (target awal ±20° kurang terbaca di layar), panggul maju 12 unit, kepala mengimbangi.
 - Gaya figur ada di `src/styles/figure.css` (dipakai HP & layar besar). Sejak AL-0019 kedua figur selalu beranimasi (tidak ada pemenang di layar).
 

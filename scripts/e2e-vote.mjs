@@ -62,7 +62,7 @@ listeners.push((m) => { if (m.method === 'Network.requestWillBeSent') requests.p
 const pressed = () => evaluate(`[...document.querySelectorAll('button.option')].map(b => b.dataset.key + ':' + b.getAttribute('aria-pressed')).join(' ')`);
 const sendDisabled = () => evaluate(`[...document.querySelectorAll('button')].find(x => x.textContent === 'Kirim pilihan')?.disabled ?? null`);
 const countText = () => evaluate(`document.querySelector('.vote-count-num')?.textContent ?? ''`);
-const figD = () => evaluate(`[...document.querySelectorAll('.option .fig path.fig-body:nth-of-type(3)')].map(p => p.getAttribute('d')).join('|')`);
+const figD = () => evaluate(`[...document.querySelectorAll('.option .fig .fig-torso')].map(p => p.getAttribute('d')).join('|')`);
 const summaryLabel = () => evaluate(`document.querySelector('.option.is-summary .option-label')?.textContent ?? ''`);
 const fmt = (n) => new Intl.NumberFormat('id-ID').format(n);
 
@@ -76,7 +76,7 @@ check('E1', 'link tunggal → "Pilih salah satu", 2 pilihan berfigur, Kirim nona
   `${labels} kirim=${await sendDisabled()} count=${await countText()} db=${t1}`);
 // Siklus animasi punya jeda diam (tegak/pose penuh ±1,8 dtk): tunggu perubahan maks. 4 dtk, jangan sampel sekali.
 const d0 = await figD();
-const moved = await waitFor(`[...document.querySelectorAll('.option .fig path.fig-body:nth-of-type(3)')].map(p => p.getAttribute('d')).join('|') !== ${JSON.stringify(d0)}`, 4000);
+const moved = await waitFor(`[...document.querySelectorAll('.option .fig .fig-torso')].map(p => p.getAttribute('d')).join('|') !== ${JSON.stringify(d0)}`, 4000);
 check('E1b', 'figur pilihan beranimasi di HP', moved && d0.includes('|'));
 await shot('01-choose');
 

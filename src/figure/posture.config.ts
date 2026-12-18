@@ -58,7 +58,26 @@ export const BODY = {
   torsoWidth: 30,
   limbWidth: 13,
   legWidth: 18,
+  /** Sendi bahu digeser ke depan dari garis tulang belakang agar lengan tidak menutupi ruas tulang belakang. */
+  shoulderForward: 4,
 };
+
+/**
+ * Profil badan (siluet): lebar ke arah punggung (back) dan ke arah depan (front) dari garis tulang belakang,
+ * pada posisi `at` sepanjang tulang belakang (0 = panggul, 1 = ujung leher; negatif = di bawah panggul/bokong).
+ * Tulang belakang manusia dekat permukaan punggung, jadi `back` lebih kecil dari `front`.
+ */
+export const TORSO: { at: number; back: number; front: number }[] = [
+  { at: -0.09, back: 13, front: 10 },
+  { at: 0.0, back: 17, front: 15 },
+  { at: 0.18, back: 13, front: 15 },
+  { at: 0.4, back: 12, front: 18 },
+  { at: 0.62, back: 14, front: 21 },
+  { at: 0.79, back: 15, front: 16 },
+  { at: 0.9, back: 7, front: 7 },
+];
+/** Batas atas celana (posisi `at`), sisanya baju. */
+export const WAIST_AT = 0.16;
 
 /** Siklus animasi (ms): tahan tegak → menuju pose → tahan pose → kembali tegak. */
 export const TIMING = {

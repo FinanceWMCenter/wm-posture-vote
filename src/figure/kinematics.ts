@@ -1,5 +1,5 @@
 // Perhitungan murni (tanpa DOM): interpolasi pose, posisi sendi (forward kinematics), dan siklus animasi.
-import { BODY, TIMING, type Pose } from './posture.config';
+import { BODY, TIMING, TORSO, type Pose } from './posture.config';
 
 export interface Pt {
   x: number;
@@ -68,7 +68,7 @@ export function solve(p: Pose, body = BODY): Joints {
   const t1 = add(l1, dir(a2), body.thoracic);
   const n1 = add(t1, dir(a3), body.neck);
   const head = add(n1, dir(a4), body.headR);
-  const shoulder = add(l1, dir(a2), body.thoracic * body.shoulderAt);
+  const shoulder = add(add(l1, dir(a2), body.thoracic * body.shoulderAt), backNormal(a2), -body.shoulderForward);
   // Lengan mengikuti gravitasi: 180° = lurus ke bawah.
   const g1 = 180 - p.arm;
   const elbow = add(shoulder, dir(g1), body.upperArm);
@@ -76,6 +76,81 @@ export function solve(p: Pose, body = BODY): Joints {
   const lowBack = add(add(hip, dir(a1), body.lumbar * 0.55), backNormal(a1), body.torsoWidth / 2);
 
   return { ankle, toe, knee, hip, spine: [hip, l1, t1, n1], spineAngles: [a1, a2, a3], shoulder, elbow, hand, head, lowBack };
+}
+
+export interface SpineSample {
+  p: Pt;
+  /** Sudut lokal tulang belakang (derajat). */
+  a: number;
+}
+
+/** Titik pada tulang belakang di posisi `at` (0 = panggul, 1 = ujung leher; di luar rentang = ekstrapolasi). */
+export function spineAt(j: Joints, at: number): SpineSample {
+  const pts = j.spine;
+  const lens = pts.slice(1).map((q, i) => Math.hypot(q.x - pts[i].x, q.y - pts[i].y));
+  const total = lens.reduce((x, y) => x + y, 0);
+  let s = at * total;
+  let i = 0;
+  while (i < lens.length - 1 && s > lens[i]) {
+    s -= lens[i];
+    i++;
+  }
+  const a = j.spineAngles[i];
+  return { p: add(pts[i], dir(a), s), a };
+}
+
+const interp = (at: number, key: 'back' | 'front', prof = TORSO) => {
+  if (at <= prof[0].at) return prof[0][key];
+  for (let i = 1; i < prof.length; i++) {
+    if (at <= prof[i].at) {
+      const t = (at - prof[i - 1].at) / (prof[i].at - prof[i - 1].at);
+      return lerp(prof[i - 1][key], prof[i][key], t);
+    }
+  }
+  return prof[prof.length - 1][key];
+};
+
+/** Garis luar badan (tertutup) dari `from` sampai `to` sepanjang tulang belakang, mengikuti profil TORSO. */
+export function torsoOutline(j: Joints, from = TORSO[0].at, to = TORSO[TORSO.length - 1].at, steps = 14): Pt[] {
+  const front: Pt[] = [];
+  const back: Pt[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const at = from + ((to - from) * k) / steps;
+    const { p, a } = spineAt(j, at);
+    const n = backNormal(a);
+    back.push(add(p, n, interp(at, 'back')));
+    front.push(add(p, n, -interp(at, 'front')));
+  }
+  return [...front, ...back.reverse()];
+}
+
+/** Garis ruas tulang belakang: di dalam badan, dekat permukaan punggung. */
+export function vertebraeLine(j: Joints, from = 0.02, to = 0.95, inset = 8, steps = 12): Pt[] {
+  const out: Pt[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const at = from + ((to - from) * k) / steps;
+    const { p, a } = spineAt(j, at);
+    out.push(add(p, backNormal(a), Math.max(interp(Math.min(at, 0.9), 'back') - inset, 1.5)));
+  }
+  return out;
+}
+
+/** Path tertutup halus (Catmull-Rom → kubik) melalui titik-titik. */
+export function closedSmoothPath(pts: Pt[]): string {
+  const f = (n: number) => n.toFixed(1);
+  const n = pts.length;
+  if (n < 3) return '';
+  let d = `M${f(pts[0].x)} ${f(pts[0].y)}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n];
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    const p3 = pts[(i + 2) % n];
+    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
+    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
+    d += ` C${f(c1.x)} ${f(c1.y)} ${f(c2.x)} ${f(c2.y)} ${f(p2.x)} ${f(p2.y)}`;
+  }
+  return `${d}Z`;
 }
 
 /** Path SVG halus melalui titik-titik (kurva kuadratik lewat titik tengah). */

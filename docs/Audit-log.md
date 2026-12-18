@@ -108,6 +108,16 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0023 — 2026-12-18 — [FEAT] Figur siluet orang + tulang belakang "x-ray"
+- Jenis: FEAT (visual)
+- Fase/ID rencana: P5 (penyempurnaan ilustrasi), permintaan user "gambar orangnya ga proper" → pilihan "Siluet + tulang belakang"
+- File disentuh: src/figure/figure.ts (renderer baru), src/figure/kinematics.ts (`spineAt`, `torsoOutline`, `vertebraeLine`, `closedSmoothPath`, bahu digeser ke depan), src/figure/posture.config.ts (`TORSO`, `WAIST_AT`, `shoulderForward`), src/figure/kinematics.test.ts (+13 tes), src/styles/figure.css, scripts/e2e-vote.mjs & scripts/e2e-live.mjs (selektor figur `.fig .fig-torso`), docs/design-notes.md, Audit-log
+- Ringkasan: figur garis diganti siluet manusia tampak samping: badan bervolume mengikuti profil TORSO sepanjang tulang belakang, celana, sepatu, baju + lengan baju, kulit (leher, lengan bawah, tangan, kepala), rambut, telinga, hidung, mata. Tulang belakang tampil "x-ray": jalur di dalam badan dekat punggung + ruas putus-putus warna pilihan. Pose, siklus animasi, loop rAF bersama, reduced motion, dan cermin tidak berubah. Warna hanya `color-mix` token; mode gelap punya campuran sendiri.
+- Alasan: permintaan user; figur lama terlihat seperti stick figure.
+- Dampak ke fitur lain / risiko regresi: elemen SVG figur 17 (dulu 9) per figur, tetap satu loop rAF dan update atribut hanya bila progres berubah; bundle vote naik < 1 KB. Selektor E2E lama (`path.fig-body:nth-of-type(3)`) tidak berlaku lagi → kini kelas stabil `.fig-torso` (pencegahan: jangan memakai urutan elemen sebagai selektor tes).
+- Tes dijalankan & hasil: `typecheck` + `build` lulus. Unit **83/83** (baru: `spineAt` ujung-ujung, ruas di dalam badan & tidak keluar garis punggung, bahu di depan tulang belakang, outline tertutup tanpa NaN, untuk 3 pose). E2E lokal: vote **18/18**, layar **20/20** (L18 figur 69–77% tinggi, tanpa overflow di 4 rasio), admin **20/20**. Screenshot pratinjau 6 pose terang/gelap + HP (02-selected) + layar 1920×1080 dicek: siluet utuh, ruas tidak keluar badan, lengan tidak menutupi ruas. R-03, R-05, R-07, R-10, R-12 (tampilan).
+- Bug terkait: tidak ada.
+
 ### AL-0022 — 2026-12-18 — [FIX] BUG-003: skrip E2E (gerak figur, profil Edge, link admin)
 - Jenis: FIX (skrip tes saja; aplikasi tidak berubah)
 - Fase/ID rencana: tindak lanjut AL-0021

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cycleMs, cycleProgress, lerpPose, smoothPath, solve } from './kinematics';
-import { BODY, POSES, TIMING } from './posture.config';
+import { backNormal, closedSmoothPath, cycleMs, cycleProgress, lerpPose, smoothPath, solve, spineAt, torsoOutline, vertebraeLine } from './kinematics';
+import { BODY, POSES, TIMING, TORSO } from './posture.config';
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -82,5 +82,53 @@ describe('smoothPath', () => {
     const d = smoothPath([{ x: 0, y: 0 }, { x: 10, y: 10 }, { x: 20, y: 0 }]);
     expect(d.startsWith('M0.0 0.0')).toBe(true);
     expect(d.endsWith('L20.0 0.0')).toBe(true);
+  });
+});
+
+describe('siluet (AL-0023)', () => {
+  // Jarak bertanda titik q dari garis tulang belakang: + = ke arah punggung.
+  const side = (j: ReturnType<typeof solve>, at: number, q: { x: number; y: number }) => {
+    const { p, a } = spineAt(j, at);
+    const n = backNormal(a);
+    return (q.x - p.x) * n.x + (q.y - p.y) * n.y;
+  };
+  for (const [name, pose] of Object.entries(POSES)) {
+    const j = solve(pose);
+    it(`${name}: spineAt 0 = panggul, 1 = pangkal leher`, () => {
+      expect(dist(spineAt(j, 0).p, j.spine[0])).toBeLessThan(1e-6);
+      expect(dist(spineAt(j, 1).p, j.spine[j.spine.length - 1])).toBeLessThan(1e-6);
+    });
+    it(`${name}: ruas tulang belakang di dalam badan, dekat punggung (bukan di luar siluet)`, () => {
+      const v = vertebraeLine(j);
+      const from = 0.02;
+      const to = 0.95;
+      v.forEach((q, k) => {
+        const at = from + ((to - from) * k) / (v.length - 1);
+        const back = side(j, at, q);
+        expect(back).toBeGreaterThan(0); // di sisi punggung
+        // Jalur x-ray (lebar 9 → setengah 4.5) tidak keluar dari garis punggung.
+        const c = Math.min(at, TORSO[TORSO.length - 1].at);
+        const i = TORSO.findIndex((t) => t.at >= c);
+        const lo = TORSO[i - 1];
+        const hi = TORSO[i];
+        const edge = lo.back + ((hi.back - lo.back) * (c - lo.at)) / (hi.at - lo.at);
+        // Di leher (lebar goresan 12 → setengah 6) batasnya lebar leher.
+        expect(back + 4.5).toBeLessThanOrEqual(Math.max(edge, 6) + 0.6);
+      });
+    });
+    it(`${name}: bahu di depan tulang belakang (lengan tidak menutupi ruas)`, () => {
+      expect(side(j, BODY.shoulderAt * (BODY.thoracic / (BODY.lumbar + BODY.thoracic + BODY.neck)) + BODY.lumbar / (BODY.lumbar + BODY.thoracic + BODY.neck), j.shoulder)).toBeLessThan(0);
+    });
+    it(`${name}: garis luar badan tertutup dan valid`, () => {
+      const o = torsoOutline(j);
+      expect(o).toHaveLength(2 * 15);
+      const d = closedSmoothPath(o);
+      expect(d.startsWith('M')).toBe(true);
+      expect(d.endsWith('Z')).toBe(true);
+      expect(d).not.toMatch(/NaN|Infinity/);
+    });
+  }
+  it('closedSmoothPath: kurang dari 3 titik → kosong', () => {
+    expect(closedSmoothPath([{ x: 0, y: 0 }, { x: 1, y: 1 }])).toBe('');
   });
 });

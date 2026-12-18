@@ -1,7 +1,7 @@
 // Figur postur SVG + satu loop animasi bersama (rAF) untuk semua figur di halaman.
-// Hanya atribut geometri yang diubah per frame; warna lewat class CSS (token Design Kit, src/styles/live.css).
-import { BODY, OPTION_POSE, POSES } from './posture.config';
-import { cycleProgress, lerpPose, smoothPath, solve, type Pt } from './kinematics';
+// Hanya atribut geometri yang diubah per frame; warna lewat class CSS (token Design Kit, src/styles/figure.css).
+import { BODY, OPTION_POSE, POSES, TORSO, WAIST_AT } from './posture.config';
+import { closedSmoothPath, cycleProgress, lerpPose, smoothPath, solve, spineAt, torsoOutline, vertebraeLine, type Pt } from './kinematics';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const VIEW_W = 260;
@@ -34,17 +34,26 @@ export function createFigure(optionKey: string, mirror: boolean): Figure {
     focusable: 'false',
   });
   const g = el('g', mirror ? { transform: `translate(${VIEW_W} 0) scale(-1 1)` } : {});
+  // Siluet orang tampak samping (AL-0023): celana, sepatu, baju, kulit, rambut — warna lewat CSS (figure.css).
   const ground = el('ellipse', { class: 'fig-ground', cx: BODY.footX + 8, cy: BODY.groundY + 2, rx: 70, ry: 7 });
-  const leg = el('path', { class: 'fig-body', 'stroke-width': BODY.legWidth });
-  const foot = el('path', { class: 'fig-body', 'stroke-width': BODY.legWidth * 0.7 });
-  const torso = el('path', { class: 'fig-body', 'stroke-width': BODY.torsoWidth });
+  const leg = el('path', { class: 'fig-pants-stroke', 'stroke-width': BODY.legWidth + 2 });
+  const shoe = el('path', { class: 'fig-shoe', 'stroke-width': 11 });
+  const neck = el('path', { class: 'fig-skin-stroke', 'stroke-width': 12 });
+  const torso = el('path', { class: 'fig-shirt fig-torso' });
+  const pants = el('path', { class: 'fig-pants' });
   const glow = el('circle', { class: 'fig-strain', r: 22 });
+  const spineLane = el('path', { class: 'fig-spine-lane' });
   const spine = el('path', { class: 'fig-spine' });
-  const arm = el('path', { class: 'fig-body fig-arm', 'stroke-width': BODY.limbWidth });
-  const head = el('circle', { class: 'fig-head', r: BODY.headR });
-  const eye = el('circle', { class: 'fig-eye', r: 2.4 });
-  // Tulang belakang & area pegal digambar paling atas (gaya diagram) agar tidak tertutup lengan.
-  g.append(ground, leg, foot, torso, arm, head, eye, glow, spine);
+  const sleeve = el('path', { class: 'fig-sleeve', 'stroke-width': BODY.limbWidth + 1 });
+  const forearm = el('path', { class: 'fig-skin-stroke', 'stroke-width': BODY.limbWidth - 3 });
+  const hand = el('circle', { class: 'fig-skin', r: 6.5 });
+  const ear = el('circle', { class: 'fig-ear', r: 3.6 });
+  const head = el('circle', { class: 'fig-skin fig-head', r: BODY.headR });
+  const nose = el('circle', { class: 'fig-skin', r: 3.4 });
+  const hair = el('path', { class: 'fig-hair', 'stroke-width': 9 });
+  const eye = el('circle', { class: 'fig-eye', r: 2.2 });
+  // Urutan: badan → tulang belakang "x-ray" di atas baju → lengan di depan (bahu digeser ke depan agar tidak menutupi ruas).
+  g.append(ground, leg, shoe, neck, torso, pants, glow, spineLane, spine, sleeve, forearm, hand, head, nose, ear, hair, eye);
   svg.append(g);
 
   let last = -1;
@@ -57,29 +66,52 @@ export function createFigure(optionKey: string, mirror: boolean): Figure {
       last = p;
       const j = solve(lerpPose(neutral, target, p));
       leg.setAttribute('d', line([j.ankle, j.knee, j.hip]));
-      foot.setAttribute('d', line([j.ankle, j.toe]));
-      torso.setAttribute('d', smoothPath(j.spine));
-      arm.setAttribute('d', line([j.shoulder, j.elbow, j.hand]));
-      head.setAttribute('cx', f(j.head.x));
-      head.setAttribute('cy', f(j.head.y));
-      // Mata di sisi depan kepala (arah pandang = tegak lurus sumbu leher), sedikit di atas pusat.
-      const r = (j.spineAngles[2] * Math.PI) / 180;
-      const fwd = { x: Math.cos(r), y: Math.sin(r) };
-      const up = { x: Math.sin(r), y: -Math.cos(r) };
-      eye.setAttribute('cx', f(j.head.x + fwd.x * BODY.headR * 0.5 + up.x * 3));
-      eye.setAttribute('cy', f(j.head.y + fwd.y * BODY.headR * 0.5 + up.y * 3));
-      // Tulang belakang: titik-titik di sepanjang tepi punggung.
-      const off = BODY.torsoWidth / 2 + 3;
-      const back = j.spine.map((pt, i) => {
-        const ang = j.spineAngles[Math.min(i, j.spineAngles.length - 1)];
-        const r = (ang * Math.PI) / 180;
-        return { x: pt.x - Math.cos(r) * off, y: pt.y - Math.sin(r) * off };
-      });
-      spine.setAttribute('d', smoothPath(back));
+      // Sepatu: dari tumit sedikit di belakang mata kaki sampai ujung jari.
+      shoe.setAttribute('d', line([{ x: j.ankle.x - 4, y: j.ankle.y + 1 }, j.toe]));
+      torso.setAttribute('d', closedSmoothPath(torsoOutline(j)));
+      pants.setAttribute('d', closedSmoothPath(torsoOutline(j, TORSO[0].at, WAIST_AT, 4)));
+      const collar = spineAt(j, 0.86).p;
+      neck.setAttribute('d', line([collar, j.spine[3]]));
+      sleeve.setAttribute('d', line([j.shoulder, j.elbow]));
+      forearm.setAttribute('d', line([j.elbow, j.hand]));
+      hand.setAttribute('cx', f(j.hand.x));
+      hand.setAttribute('cy', f(j.hand.y));
+
+      // Kerangka lokal kepala: up = dari pangkal leher ke pusat kepala, fwd = arah wajah.
+      const hc = j.head;
+      const ux = (hc.x - j.spine[3].x) / BODY.headR;
+      const uy = (hc.y - j.spine[3].y) / BODY.headR;
+      const fx = -uy;
+      const fy = ux;
+      const at = (fwd: number, up: number): Pt => ({ x: hc.x + fx * fwd + ux * up, y: hc.y + fy * fwd + uy * up });
+      const R = BODY.headR;
+      head.setAttribute('cx', f(hc.x));
+      head.setAttribute('cy', f(hc.y));
+      const n = at(R - 0.5, -2);
+      nose.setAttribute('cx', f(n.x));
+      nose.setAttribute('cy', f(n.y));
+      const e = at(R * 0.45, 3);
+      eye.setAttribute('cx', f(e.x));
+      eye.setAttribute('cy', f(e.y));
+      const er = at(-2.5, -0.5);
+      ear.setAttribute('cx', f(er.x));
+      ear.setAttribute('cy', f(er.y));
+      // Rambut: busur tebal di ubun-ubun sampai belakang kepala (sudut dari atas; + = ke depan).
+      const arc: Pt[] = [];
+      for (let k = 0; k <= 8; k++) {
+        const th = ((28 - (158 * k) / 8) * Math.PI) / 180;
+        arc.push(at(Math.sin(th) * (R - 2.5), Math.cos(th) * (R - 2.5)));
+      }
+      hair.setAttribute('d', smoothPath(arc));
+
+      // Tulang belakang "x-ray": jalur gelap + ruas-ruas warna pilihan, dekat permukaan punggung.
+      const vd = smoothPath(vertebraeLine(j));
+      spineLane.setAttribute('d', vd);
+      spine.setAttribute('d', vd);
       // Penanda "pegal" di punggung bawah: makin terang saat pose makin dalam.
       glow.setAttribute('cx', f(j.lowBack.x));
       glow.setAttribute('cy', f(j.lowBack.y));
-      glow.style.opacity = (0.65 * p).toFixed(3);
+      glow.style.opacity = (0.7 * p).toFixed(3);
     },
   };
 }

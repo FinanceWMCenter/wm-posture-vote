@@ -1,29 +1,85 @@
-/* Figur postur SVG (src/figure/). Dipakai layar live & halaman vote. Hanya token Design Kit.
-   Warna slot (--slot) diwarisi dari kartu/sisi pilihan: tulang belakang & area pegal = warna pilihan. */
-.fig-body {
-    fill: none;
-    stroke: var(--viz-ink);
+/* Figur postur SVG (src/figure/): siluet orang tampak samping + tulang belakang "x-ray" (AL-0023).
+   Dipakai layar live & halaman vote. Hanya token Design Kit (campuran --viz-ink/--card, tanpa warna baru).
+   Warna slot (--slot) diwarisi dari kartu/sisi pilihan: ruas tulang belakang & area pegal = warna pilihan. */
+.fig {
+    --fig-skin: color-mix(in srgb, var(--viz-ink) 42%, var(--card));
+    --fig-shirt: color-mix(in srgb, var(--viz-ink) 72%, var(--card));
+    --fig-sleeve: color-mix(in srgb, var(--viz-ink) 82%, var(--card));
+    --fig-pants: var(--viz-ink);
+    --fig-dark: color-mix(in srgb, var(--viz-ink) 55%, var(--foreground, #000));
+}
+/* Mode gelap: --viz-ink terang, jadi campuran dibalik agar kulit tetap paling terang dan rambut/sepatu paling gelap. */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .fig {
+        --fig-skin: color-mix(in srgb, var(--viz-ink) 90%, var(--card));
+        --fig-shirt: color-mix(in srgb, var(--viz-ink) 55%, var(--card));
+        --fig-sleeve: color-mix(in srgb, var(--viz-ink) 64%, var(--card));
+        --fig-pants: color-mix(in srgb, var(--viz-ink) 40%, var(--card));
+        --fig-dark: color-mix(in srgb, var(--viz-ink) 18%, var(--background));
+    }
+}
+:root[data-theme='dark'] .fig {
+    --fig-skin: color-mix(in srgb, var(--viz-ink) 90%, var(--card));
+    --fig-shirt: color-mix(in srgb, var(--viz-ink) 55%, var(--card));
+    --fig-sleeve: color-mix(in srgb, var(--viz-ink) 64%, var(--card));
+    --fig-pants: color-mix(in srgb, var(--viz-ink) 40%, var(--card));
+    --fig-dark: color-mix(in srgb, var(--viz-ink) 18%, var(--background));
+}
+.fig path {
     stroke-linecap: round;
     stroke-linejoin: round;
 }
-.fig-arm {
-    stroke: color-mix(in srgb, var(--viz-ink) 82%, var(--card));
+.fig-skin {
+    fill: var(--fig-skin);
 }
-.fig-head {
-    fill: var(--viz-ink);
+.fig-skin-stroke {
+    fill: none;
+    stroke: var(--fig-skin);
+}
+.fig-shirt {
+    fill: var(--fig-shirt);
+}
+.fig-sleeve {
+    fill: none;
+    stroke: var(--fig-sleeve);
+}
+.fig-pants {
+    fill: var(--fig-pants);
+}
+.fig-pants-stroke {
+    fill: none;
+    stroke: var(--fig-pants);
+}
+.fig-shoe {
+    fill: none;
+    stroke: var(--fig-dark);
+}
+.fig-hair {
+    fill: none;
+    stroke: var(--fig-dark);
+}
+.fig-ear {
+    fill: color-mix(in srgb, var(--fig-skin) 80%, var(--viz-ink));
 }
 .fig-eye {
-    fill: var(--card);
+    fill: var(--fig-dark);
 }
 .fig-ground {
     fill: var(--viz-grid);
 }
+/* Jalur "x-ray" (gelap di mode terang & gelap: warna kartu) di bawah ruas berwarna pilihan. */
+.fig-spine-lane {
+    fill: none;
+    stroke: color-mix(in srgb, var(--card) 88%, var(--slot));
+    stroke-width: 9;
+    opacity: 0.9;
+}
 .fig-spine {
     fill: none;
     stroke: var(--slot);
-    stroke-width: 7;
-    stroke-linecap: round;
-    stroke-dasharray: 0 10;
+    stroke-width: 6;
+    stroke-linecap: butt !important;
+    stroke-dasharray: 4.5 2.2;
 }
 .fig-strain {
     fill: var(--slot);
