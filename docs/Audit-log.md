@@ -71,7 +71,7 @@ Format per bug:
 - **KR-06** (AL-0002) Dua QR satu layar → kamera menangkap QR yang salah → wajib konfirmasi "Kirim pilihan" + link ganti opsi; jangan kembalikan auto-submit.
 - **KR-07** (AL-0002) Angka per opsi bocor sebelum reveal → jangan pernah grant baca `votes`/tabel hitungan per opsi ke publik atau menambahkannya ke Realtime; cek R-09.
 - **KR-08** (AL-0002) Spam `cast_vote` dengan token acak via skrip → diterima untuk acara internal; pantau angka admin.
-- **KR-09** (AL-0006) Tool daftar API key Supabase (Composio `SUPABASE_GET_PROJECT_API_KEYS`) mengembalikan legacy `service_role` utuh walau tanpa `reveal` → **jangan dipanggil**. Ambil publishable key dari dashboard atau by id. Legacy API keys sebaiknya dinonaktifkan.
+- **KR-09** (AL-0006) Tool daftar API key Supabase (Composio `SUPABASE_GET_PROJECT_API_KEYS`) mengembalikan legacy `service_role` utuh walau tanpa `reveal` → **jangan dipanggil**. Ambil publishable key dari dashboard atau by id. Legacy API keys **sudah dinonaktifkan** oleh user (AL-0010); bila suatu saat di-enable lagi, anggap `service_role` lama bocor → rotasi JWT secret dulu.
 
 ---
 
@@ -89,6 +89,18 @@ Format per entri:
 - Bug terkait: BUG-XXX / -
 - Catatan untuk sesi berikutnya:
 ```
+
+### AL-0010 — 2026-12-18 — [CONFIG] Legacy API keys (anon/service_role JWT) dinonaktifkan
+- Jenis: CONFIG
+- Fase/ID rencana: tindak lanjut KR-09
+- File disentuh: Audit-log (KR-09 + entri ini)
+- Ringkasan: user menonaktifkan legacy JWT-based API keys di dashboard project wm-posture-vote (Settings → API Keys → Disable JWT-based API keys; notifikasi "Your anon and service_role keys have been disabled"). Key `service_role` lama yang sempat terekspos lewat tool (KR-09) kini tidak berlaku.
+- Alasan: menutup risiko KR-09.
+- Dampak ke fitur lain / risiko regresi: aplikasi hanya memakai publishable key (`sb_publishable_…`) → tidak terdampak. Akses Composio memakai Management API (OAuth), bukan API key.
+- Tes dijalankan & hasil: `npm run test:smoke` read-only **14/14 PASS** setelah penonaktifan (baca sesi/opsi, penolakan votes/admin_config/fn_admin_check, cast_vote, get_results kosong saat open, Realtime SUBSCRIBED) (R-15).
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: tombol "Re-enable JWT-based API keys" ada di halaman yang sama — jangan dipakai.
+- Keputusan materi dari user (untuk P5): figur **berdiri**; pertanyaan **"Kapan punggungmu paling sering terasa pegal?"** (dimasukkan lewat migration di P5); konten setelah vote/reveal: **belum ada**.
 
 ### AL-0009 — 2026-12-18 — [FEAT] P4 Layar live + QR + reveal; perbaikan BUG-001; gate P4 LULUS (tanpa uji perangkat acara)
 - Jenis: FEAT / FIX / DOC
