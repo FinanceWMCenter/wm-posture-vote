@@ -4,7 +4,7 @@
 //                    BROWSER_PATH (default Edge di Windows).
 // PERINGATAN: menambah ±3 suara uji ke sesi wm-posture-test (sesi test harus open). Reset lewat admin.
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -13,9 +13,10 @@ const OUT = process.env.E2E_OUT ?? join(tmpdir(), 'wmpv-e2e');
 const ENVF = '.env';
 const EDGE = process.env.BROWSER_PATH ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9333;
-const PROFILE = join(OUT, 'edge-profile');
+// Profil unik per run: Edge headless run sebelumnya bisa masih mengunci folder profilnya (Windows EPERM).
+const PROFILE = join(OUT, `edge-profile-${process.pid}`);
 mkdirSync(OUT, { recursive: true });
-rmSync(PROFILE, { recursive: true, force: true });
+for (const d of readdirSync(OUT)) if (d.startsWith('edge-profile')) try { rmSync(join(OUT, d), { recursive: true, force: true }); } catch { /* masih dikunci */ }
 
 const env = Object.fromEntries(
   readFileSync(ENVF, 'utf8').split(/\r?\n/).map((l) => l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]),
@@ -73,8 +74,10 @@ const labels = await evaluate(`[...document.querySelectorAll('button.option .opt
 check('E1', 'link tunggal → "Pilih salah satu", 2 pilihan berfigur, Kirim nonaktif, jumlah = DB',
   labels === 'Saat badan membungkuk|Saat badan condong ke belakang' && (await evaluate(`document.querySelectorAll('button.option svg.fig').length`)) === 2 && (await sendDisabled()) === true && (await countText()) === fmt(t1),
   `${labels} kirim=${await sendDisabled()} count=${await countText()} db=${t1}`);
-const d0 = await figD(); await sleep(700); const d1 = await figD();
-check('E1b', 'figur pilihan beranimasi di HP', d0 !== d1 && d0.includes('|'));
+// Siklus animasi punya jeda diam (tegak/pose penuh ±1,8 dtk): tunggu perubahan maks. 4 dtk, jangan sampel sekali.
+const d0 = await figD();
+const moved = await waitFor(`[...document.querySelectorAll('.option .fig path.fig-body:nth-of-type(3)')].map(p => p.getAttribute('d')).join('|') !== ${JSON.stringify(d0)}`, 4000);
+check('E1b', 'figur pilihan beranimasi di HP', moved && d0.includes('|'));
 await shot('01-choose');
 
 // E2 ketuk pilihan 1 lalu 2: hanya satu yang terpilih, Kirim aktif

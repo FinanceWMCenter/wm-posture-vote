@@ -71,6 +71,15 @@ Format per bug:
 - Pencegahan: setiap cache di perangkat yang mencerminkan state server wajib punya penanda versi dari server; operasi admin yang mengubah state itu wajib menaikkan penanda tersebut. Reset lewat SQL manual (tanpa RPC) **wajib** juga menaikkan `reset_count`.
 - Tes regresi: unit `device.test.ts` ("BUG-002: reset_count berbeda → cache diabaikan", "BUG-002: entri lama berbentuk string dianggap reset_count 0"); diverifikasi dengan mutasi (perilaku lama → tes gagal). E2E `E8b` (cache dengan reset_count beda → "Pilih salah satu") + `E8c` (cache cocok → tetap "sudah memilih").
 
+### BUG-003 — Tes E2E figur kadang gagal + run E2E berurutan gagal start (bug di skrip tes, bukan aplikasi)
+- Status: fixed
+- Ditemukan: 2026-12-18 (E2E vote terhadap GitHub Pages setelah AL-0021: `E1b figur pilihan beranimasi di HP` FAIL; run kedua langsung crash `EPERM … edge-profile`)
+- Gejala: (1) E1b gagal acak, padahal probe menunjukkan figur bergerak di produksi. (2) Menjalankan skrip E2E dua kali berurutan → crash saat menghapus folder profil Edge. (3) M2b admin gagal bila `E2E_BASE` memakai path repo.
+- Akar masalah: (1) siklus animasi punya jeda diam (tegak ±0,7 dtk, pose penuh ±1,8 dtk); tes mengambil dua sampel berjarak 700–1500 ms sehingga bisa jatuh di dalam jeda. (2) `edge.kill()` hanya mematikan proses peluncur; proses anak Edge headless masih mengunci folder profil yang sama. (3) `new URL('/vote.html', BASE)` membuang path repo.
+- Perbaikan: AL-0022. Cek gerak figur = sampel tiap 100 ms sampai ada perubahan (maks. 4 dtk; untuk reduced motion 2,5 dtk tanpa perubahan). Profil Edge unik per run (`edge-profile-<pid>`), sisa profil lama dihapus bila bisa. Link admin dibandingkan dengan `BASE` + `/vote.html…`.
+- Pencegahan: tes animasi jangan pernah memakai satu pasang sampel berjarak tetap; jendela tes ≥ jeda terpanjang di `TIMING` (posture.config.ts). Skrip yang meluncurkan browser memakai profil unik per run. Jalankan E2E juga terhadap URL Pages (`E2E_BASE`), bukan hanya localhost.
+- Tes regresi: E2E vote 2× berturut-turut terhadap Pages (18/18, 18/18), layar 20/20, admin 20/20 terhadap Pages.
+
 ### Risiko yang sudah diketahui sejak desain (cek saat terkait)
 - **KR-01** Rate limit sign-in anonim per IP bisa memblokir peserta satu WiFi → naikkan sebelum acara. _(Tidak berlaku lagi sejak AL-0002: tanpa Anonymous Sign-in.)_
 - **KR-02** Scanner in-app/webview bisa memakai storage terpisah → vote ganda atau auth gagal; uji scanner bawaan. _(AL-0002: tinggal risiko vote ganda dari app lain; diterima.)_
@@ -98,6 +107,16 @@ Format per entri:
 - Bug terkait: BUG-XXX / -
 - Catatan untuk sesi berikutnya:
 ```
+
+### AL-0022 — 2026-12-18 — [FIX] BUG-003: skrip E2E (gerak figur, profil Edge, link admin)
+- Jenis: FIX (skrip tes saja; aplikasi tidak berubah)
+- Fase/ID rencana: tindak lanjut AL-0021
+- File disentuh: scripts/e2e-vote.mjs (E1b menunggu perubahan ≤ 4 dtk), scripts/e2e-live.mjs (`figMoving` sampel 100 ms, jendela 4 dtk / 2,5 dtk reduced motion), scripts/e2e-admin.mjs (M2b memakai BASE + path), ketiganya: profil Edge unik per run; Audit-log (BUG-003 + entri ini)
+- Ringkasan: lihat BUG-003. Uji produksi pertama setelah deploy AL-0021 menemukan E1b gagal acak; probe ke Pages memastikan figur bergerak (jeda diam di siklus), jadi yang salah tesnya.
+- Alasan: tes tidak boleh gagal acak (menutupi regresi nyata) dan harus bisa dijalankan berulang.
+- Dampak ke fitur lain / risiko regresi: tidak ada (hanya skrip tes). Sisa proses Edge headless dari run sebelumnya dihentikan manual (hanya proses ber-profil `wmpv-e2e`).
+- Tes dijalankan & hasil: terhadap https://financewmcenter.github.io/wm-posture-vote — E2E vote **18/18** dua kali berturut-turut, layar **20/20**, admin **20/20** (termasuk unduh QR PNG). R-01..R-06, R-07, R-09, R-10, R-12 (sebagian; uji cetak & HP fisik di P7), R-13.
+- Bug terkait: BUG-003 (fixed).
 
 ### AL-0021 — 2026-12-18 — [FEAT] Konsep satu QR: HP pilih 1/2 berfigur + jumlah pemilih; layar besar tanpa QR & reveal; QR di admin
 - Jenis: FEAT (perubahan besar sesuai AL-0019)

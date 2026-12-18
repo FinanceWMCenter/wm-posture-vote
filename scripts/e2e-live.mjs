@@ -6,7 +6,7 @@
 // Bagian B tidak mengubah DB: Realtime diblokir (mode polling) dan status sesi di respons REST diganti lewat CDP Fetch
 // untuk menguji draft/closed/dibuka ulang/reduced motion secara deterministik.
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -15,10 +15,11 @@ const BASE = process.env.E2E_BASE ?? 'http://localhost:5173';
 const OUT = process.env.E2E_OUT ?? join(tmpdir(), 'wmpv-e2e-live');
 const EDGE = process.env.BROWSER_PATH ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9334;
-const PROFILE = join(OUT, 'edge-profile');
+// Profil unik per run: Edge headless run sebelumnya bisa masih mengunci folder profilnya (Windows EPERM).
+const PROFILE = join(OUT, `edge-profile-${process.pid}`);
 const T = 'wm-posture-test';
 mkdirSync(OUT, { recursive: true });
-rmSync(PROFILE, { recursive: true, force: true });
+for (const d of readdirSync(OUT)) if (d.startsWith('edge-profile')) try { rmSync(join(OUT, d), { recursive: true, force: true }); } catch { /* masih dikunci */ }
 
 const env = Object.fromEntries(
   readFileSync('.env', 'utf8').split(/\r?\n/).map((l) => l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]),
@@ -55,8 +56,8 @@ const q = (sel, prop = 'textContent') => evaluate(`document.querySelector(${JSON
 const dump = () => evaluate(`(async () => JSON.stringify({ status: document.body.dataset.status, revealed: document.body.classList.contains('is-revealed'), winner: document.querySelector('.live-winner')?.textContent, headline: document.querySelector('.live-headline')?.textContent, conn: document.querySelector('.live-conn')?.textContent, vis: document.visibilityState, focus: document.hasFocus(), raf: await Promise.race([new Promise(r => requestAnimationFrame(() => r('ok'))), new Promise(r => setTimeout(() => r('STALL>1s'), 1000))]) }))()`);
 
 const figD = () => evaluate(`[...document.querySelectorAll('.live-side')].map(s => s.querySelector('.fig path.fig-body:nth-of-type(3)')?.getAttribute('d') ?? '')`);
-/** [kiri bergerak?, kanan bergerak?] dalam jeda ms. */
-const figMoving = async (ms = 700) => { const a = await figD(); await sleep(ms); const b = await figD(); return a.map((d, i) => d !== b[i]); };
+/** [kiri bergerak?, kanan bergerak?] dalam jendela ms. Disampel tiap 100 ms karena siklus punya jeda diam ±1,8 dtk. */
+const figMoving = async (ms = 3000) => { const a = await figD(); const moved = a.map(() => false); const end = Date.now() + ms; while (Date.now() < end && !moved.every(Boolean)) { await sleep(100); const b = await figD(); b.forEach((d, i) => { if (d !== a[i]) moved[i] = true; }); } return moved; };
 
 let pass = 0, fail = 0;
 const check = (id, name, ok, detail = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${id} ${name}${!ok ? ` — ${detail}` : ''}`); };
@@ -85,7 +86,7 @@ const seen = await waitFor(`Number(document.querySelector('.live-total').textCon
 const latency = Date.now() - t0;
 check('L4', `vote → total layar +1 < 2 dtk (${latency} ms, result ${vr.result})`, seen && latency < 2000, `seen=${seen}`);
 check('L5', 'pulse netral di total', await evaluate(`document.querySelector('.live-total').classList.contains('is-pulse')`));
-check('L21', 'ilustrasi: 2 figur SVG, beranimasi (R-13)', (await evaluate(`document.querySelectorAll('.live-figure > svg.fig').length`)) === 2 && (await figMoving(1500)).every(Boolean));
+check('L21', 'ilustrasi: 2 figur SVG, beranimasi (R-13)', (await evaluate(`document.querySelectorAll('.live-figure > svg.fig').length`)) === 2 && (await figMoving(4000)).every(Boolean));
 await sleep(800);
 await shot('L-01-open-1920x1080');
 
@@ -121,7 +122,7 @@ await sleep(500);
 const txt = await evaluate(`document.body.innerText`);
 check('L9', 'closed → badge "Voting ditutup", "Terima kasih!", total tetap tampil', closedOk && (await q('.live-badge span:last-child')) === 'Voting ditutup' && (await q('.live-headline')) === 'Terima kasih!' && (await q('.live-hint')) === 'Hasil akan diumumkan oleh panitia' && (await evaluate(`getComputedStyle(document.querySelector('.live-total-wrap')).display !== 'none'`)), await dump());
 check('L10', 'closed → tidak ada persen/angka per pilihan / pemenang di layar', !/%|suara\b|Pilihan terbanyak|Seri/.test(txt), txt.replace(/\s+/g, ' ').slice(0, 300));
-check('L11', 'closed → kedua figur tetap beranimasi', (await figMoving(900)).every(Boolean));
+check('L11', 'closed → kedua figur tetap beranimasi', (await figMoving(4000)).every(Boolean));
 await shot('L-02-closed');
 
 fakeStatus = 'open';
@@ -137,7 +138,7 @@ await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-m
 await goto(`/live.html?s=${T}`);
 await waitFor(`!!document.querySelector('.live-figure svg')`);
 await sleep(300);
-const mvr = await figMoving(900);
+const mvr = await figMoving(2500);
 check('L17b', 'reduced motion → figur diam (tanpa animasi)', !mvr[0] && !mvr[1], JSON.stringify(mvr));
 await send('Emulation.setEmulatedMedia', { features: [] });
 

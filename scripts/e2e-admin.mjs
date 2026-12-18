@@ -14,9 +14,10 @@ const BASE = process.env.E2E_BASE ?? 'http://localhost:5173';
 const OUT = process.env.E2E_OUT ?? join(tmpdir(), 'wmpv-e2e-admin');
 const EDGE = process.env.BROWSER_PATH ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9335;
-const PROFILE = join(OUT, 'edge-profile');
+// Profil unik per run: Edge headless run sebelumnya bisa masih mengunci folder profilnya (Windows EPERM).
+const PROFILE = join(OUT, `edge-profile-${process.pid}`);
 mkdirSync(OUT, { recursive: true });
-rmSync(PROFILE, { recursive: true, force: true });
+for (const d of readdirSync(OUT)) if (d.startsWith('edge-profile')) try { rmSync(join(OUT, d), { recursive: true, force: true }); } catch { /* masih dikunci */ }
 
 const env = Object.fromEntries(
   readFileSync('.env', 'utf8').split(/\r?\n/).map((l) => l.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]),
@@ -136,7 +137,7 @@ const leakCheck = await evaluate(`[JSON.stringify(localStorage), JSON.stringify(
 check('M2', 'passphrase tidak ada di localStorage/sessionStorage/URL/cookie/input', !leakCheck.includes(MOCK_PASS) && (await evaluate('location.search')) === '?s=wm-posture-test');
 await shot('02-dasbor-test');
 const qrInfo = await evaluate(`({ svg: !!document.querySelector('.admin-qr svg'), link: document.querySelector('.admin-link')?.textContent })`);
-check('M2b', 'kartu QR tunggal: QR ter-render, link vote tanpa ?o= (satu QR untuk semua)', qrInfo.svg && qrInfo.link === new URL('/vote.html?s=wm-posture-test', BASE).toString(), JSON.stringify(qrInfo));
+check('M2b', 'kartu QR tunggal: QR ter-render, link vote tanpa ?o= (satu QR untuk semua)', qrInfo.svg && qrInfo.link === `${BASE.replace(/\/$/, '')}/vote.html?s=wm-posture-test`, JSON.stringify(qrInfo));
 check('M2c', 'tombol Unduh QR (PNG) & Salin link tersedia', (await btnDisabled('Unduh QR (PNG)')) === false && (await btnDisabled('Salin link')) === false);
 const DL = join(OUT, 'unduhan');
 rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true });
