@@ -81,8 +81,8 @@ Transport (AL-0007): halaman **vote & admin** memakai `fetch` langsung ke REST (
 |---|---|---|
 | Ambil sesi + opsi | satu request: `vote_sessions?select=…,vote_options(…)&slug=eq.<slug>` (`lib/session.ts`) | publik (anon) |
 | Vote | `rpc('cast_vote', { p_slug, p_option_key, p_token })` | idempoten: retry dengan token sama → `already_voted` |
-| Live total | Realtime `postgres_changes` UPDATE `vote_sessions` filter `id=eq.<id>` | + polling 2 dtk bila channel `CLOSED/ERROR/TIMED_OUT` |
-| Reveal | `rpc('get_results', { p_slug })` saat status `closed` | 0 baris bila belum closed |
+| Live total | Realtime `postgres_changes` UPDATE `vote_sessions` filter `id=eq.<id>` | Polling 2 dtk jalan sejak awal dan **baru berhenti setelah pesan `system` "postgres_changes ok"** dari server, bukan saat `SUBSCRIBED` (BUG-001). Tanpa konfirmasi 10 dtk, atau channel `CLOSED/ERROR/TIMED_OUT` → polling 2 dtk. Saat realtime aktif tetap ada poll pengaman tiap 15 dtk. |
+| Reveal | `rpc('get_results', { p_slug })` saat status `closed` | 0 baris bila belum closed. Layar live baru memanggilnya setelah menerima status `closed`; gagal/kosong → ulang (1, 2, 4, 8 dtk). |
 | Admin | `rpc('admin_*')` dengan passphrase | passphrase hanya di memori halaman, tidak disimpan |
 
 ## 7. Strategi Identitas "1 Suara"

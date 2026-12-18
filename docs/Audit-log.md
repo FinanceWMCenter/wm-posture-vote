@@ -53,7 +53,14 @@ Format per bug:
 - Pencegahan: (aturan/tes yang mencegah terulang)
 - Tes regresi: (R-xx atau tes baru)
 ```
-_(belum ada bug)_
+### BUG-001 — Layar live melewatkan vote yang masuk tepat setelah Realtime "tersambung"
+- Status: fixed
+- Ditemukan: 2026-12-18 (P4, E2E layar live `L4`: vote masuk, DB total +1, layar tetap angka lama > 5 dtk)
+- Gejala: indikator "Tersambung (realtime)" sudah tampil, tetapi vote dalam beberapa detik pertama tidak menaikkan total di layar. Angka baru benar lagi pada vote berikutnya (event membawa total absolut).
+- Akar masalah: `subscribeLive` menganggap status channel `SUBSCRIBED` = siap, lalu menghentikan polling. Padahal `SUBSCRIBED` hanya berarti channel diterima; server Realtime baru mengirim perubahan DB setelah pesan `system` "Subscribed to PostgreSQL" (extension `postgres_changes`, status `ok`), yang datang beberapa detik kemudian. Di celah itu tidak ada polling dan tidak ada event. Tes smoke S14 lolos karena kebetulan menunggu 1 dtk setelah `SUBSCRIBED`.
+- Perbaikan: AL-0009. Mode `realtime` (dan berhentinya polling 2 dtk) baru setelah pesan `system` ok untuk `postgres_changes`. Bila pesan itu tidak datang dalam 10 dtk, mode `polling`. Selama mode realtime tetap ada poll pengaman tiap 15 dtk agar layar memulihkan diri bila ada event yang hilang.
+- Pencegahan: jangan pakai `SUBSCRIBED` sebagai tanda siap untuk `postgres_changes`; polling harus tetap jalan sampai konfirmasi server. Tes yang mengukur Realtime harus mengirim vote **segera** setelah tanda siap, bukan setelah jeda.
+- Tes regresi: unit `live.test.ts` ("SUBSCRIBED saja tidak menghentikan polling", "system ok → realtime", "tanpa system ok 10 dtk → polling", "poll pengaman 15 dtk"); E2E `L4` (vote dikirim segera setelah mode realtime).
 
 ### Risiko yang sudah diketahui sejak desain (cek saat terkait)
 - **KR-01** Rate limit sign-in anonim per IP bisa memblokir peserta satu WiFi → naikkan sebelum acara. _(Tidak berlaku lagi sejak AL-0002: tanpa Anonymous Sign-in.)_
@@ -82,6 +89,39 @@ Format per entri:
 - Bug terkait: BUG-XXX / -
 - Catatan untuk sesi berikutnya:
 ```
+
+### AL-0009 — 2026-12-18 — [FEAT] P4 Layar live + QR + reveal; perbaikan BUG-001; gate P4 LULUS (tanpa uji perangkat acara)
+- Jenis: FEAT / FIX / DOC
+- Fase/ID rencana: P4
+- File disentuh: live.html, src/pages/live.ts, src/styles/live.css, src/lib/qr.ts (+test), src/lib/tween.ts (+test), src/lib/live.ts (+test, BUG-001), scripts/e2e-live.mjs, package.json (`test:e2e:live`), README.md, docs/Data-model.md §6, docs/design-notes.md, docs/implementation_plan.md, Audit-log
+- Ringkasan:
+  - Layar live `live.html?s=<slug>` (default `wm-posture-live`), tema gelap. Grid 3 kolom dengan subgrid: sisi kiri/kanan = "Pilihan 1/2", label, QR statis berlogo (EC H, logo 22%, kotak putih), ruang ilustrasi untuk P5 (`.live-figure[data-figure=<key>]`, hook `body[data-winner]`).
+  - Tengah per status: draft "Voting segera dimulai" (total disembunyikan); open badge LIVE + total (tween 600 ms) + pulse netral "+N" yang sama untuk sisi mana pun; closed → `get_results` (retry 1/2/4/8 dtk) → QR memudar, persen & jumlah per opsi naik dari 0 dalam 1,2 dtk, bar tarik-tambang, lalu pemenang ("Pilihan terbanyak" + label) / "Seri" / "Belum ada suara". Dibuka lagi → hasil disembunyikan.
+  - Operator: tombol "Layar penuh" + tombol F, kursor & tombol hilang 3 dtk diam, indikator koneksi (realtime / mode cadangan), Wake Lock layar, penanda SESI TEST.
+  - Pesan penuh layar: config kosong, sesi tidak ditemukan, opsi ≠ 2, gagal muat (coba lagi tiap 5 dtk).
+  - Semua teks DB lewat `textContent` (`h()`), angka per opsi hanya diminta setelah status `closed`.
+- Alasan: gate P4.
+- Dampak ke fitur lain / risiko regresi:
+  - `subscribeLive` berubah (BUG-001): polling 2 dtk tetap jalan sampai server mengonfirmasi `postgres_changes`; poll pengaman 15 dtk saat realtime (±4 request/menit per layar). Hanya dipakai layar live.
+  - Halaman vote tidak tersentuh (JS tetap 2,43 KB gzip, tanpa supabase-js).
+  - Data: sesi test berisi ±29 suara uji (smoke, E2E berulang, reveal nyata) → reset di P6.
+  - **Aksi DB di luar admin**: status `wm-posture-test` diubah `open → closed → open` lewat SQL (Composio) untuk uji reveal nyata, karena halaman admin belum ada. Hanya sesi test (`is_test = true` di WHERE); tidak tercatat di `admin_actions`. Status akhir: `open`.
+- Tes dijalankan & hasil:
+  - `typecheck`/`build` lulus. JS live 276 KB (74,8 KB gzip: supabase-js + qr-code-styling); vote 2,43 KB gzip (R-19).
+  - Unit **42/42** (baru: `qr.test.ts` voteUrl/logo ≤ 22%; `tween.test.ts`; `live.test.ts` 7 tes peralihan mode BUG-001). Tes BUG-001 diverifikasi dengan mutasi (perilaku lama → 2 tes gagal).
+  - E2E `npm run test:e2e:live` **25/25 PASS, 5× berturut-turut**:
+    - Bagian A, Supabase nyata: L1 total = DB; L2 2 QR; L3 realtime siap; L4 vote → layar +1 dalam 264–850 ms (R-07); L5 pulse netral tanpa perubahan sisi; L6 tidak ada request `get_results` selama open; L7/L7b hasil, bar & pemenang tidak tampil; L7c QR sejajar (R-09).
+    - Bagian B, respons tiruan via CDP, tanpa mengubah DB: L8 Realtime gagal → polling (R-08); L9–L12 reveal 60/40, angka dari 0, pemenang, QR memudar; L13 dibuka lagi → tersembunyi; L14 `get_results` gagal sekali → retry → Seri; L15 nol suara; L16 draft; L17 reduced motion langsung angka akhir; L18 16:9, 4:3, 21:9, 1366×768 tanpa overflow, QR sejajar, QR 34% tinggi; L19 kursor hilang; L20 slug salah (R-10).
+  - Reveal nyata (skrip scratchpad, sesi test ditutup lewat SQL): layar 4/25 = 14%/86% sama dengan `get_results`; total = jumlah; persen = 100%; dibuka lagi → hasil tersembunyi; `get_results` publik kembali `[]` (R-09, R-10).
+  - QR (R-12 sebagian): screenshot kedua QR di-decode jsQR → URL `vote.html?s=…&o=bungkuk|belakang` benar; masih terbaca saat diperkecil sampai 100 px, gagal di 80 px. QR dirender sekali per pemuatan (statis).
+  - Smoke read-only 14/14 (R-15). Secret: repo bersih, `.env` diabaikan git; build hanya berisi publishable key (string `sb_secret_` di bundle adalah kode deteksi awalan di supabase-js, bukan kunci) (R-16).
+  - Screenshot diperiksa (open, reveal, seri, draft, 4:3, 21:9): sesuai Design Kit. Ditemukan & diperbaiki saat review: bar kosong tampil saat open (`hidden` kalah oleh `display:flex` → aturan `[hidden]`), QR tidak sejajar bila label beda baris (→ subgrid), teks pemenang terpotong canggung.
+  - **Gate P4 LULUS** untuk bagian yang bisa diuji tanpa perangkat acara. Belum: QR dari ±5 m di proyektor & vote dari HP fisik (P7), simulasi burst 200 / R-11 (P6, `admin_simulate_votes`).
+- Bug terkait: BUG-001 (fixed).
+- Catatan untuk sesi berikutnya:
+  - E2E layar live di Edge headless sempat acak: tab dianggap `hidden` sehingga rAF berhenti. Skrip kini memakai flag `--disable-backgrounding-occluded-windows` dll. + emulasi fokus; jangan dihapus.
+  - Panjang URL QR akan bertambah dengan origin GitHub Pages (QR lebih padat) → uji ulang decode & jarak setelah nama repo final.
+  - P5 mengisi `.live-figure[data-figure]` dan bereaksi pada `body[data-winner]`/`body[data-status]`.
 
 ### AL-0008 — 2026-12-18 — [FEAT] P3 Halaman vote; gate P3 LULUS (emulasi HP)
 - Jenis: FEAT / DOC

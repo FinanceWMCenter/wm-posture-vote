@@ -30,19 +30,27 @@ npm run test        # unit test (vitest)
 npm run test:smoke  # smoke keamanan dari klien nyata (butuh .env); aman saat acara (tidak menulis)
 npm run test:smoke -- --write   # + 1 suara uji ke sesi test & ukur latensi Realtime
 npm run test:e2e:vote           # E2E halaman vote di Edge headless (npm run dev harus jalan; +2 suara uji)
+npm run test:e2e:live           # E2E layar live: realtime, reveal (respons tiruan), rasio layar (npm run dev; +1 suara uji)
 ```
 Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.html untuk semua path (dugaan: spasi di nama folder; belum dipastikan), padahal isi `dist/` benar. Untuk cek tampilan lokal, pakai `npm run dev`.
+
+## Layar live (operator)
+- Buka `live.html?s=wm-posture-live` (tanpa `?s=` → `wm-posture-live`). Tombol **Layar penuh** atau tombol **F**. Kursor dan tombol operator hilang setelah 3 dtk diam; gerakkan mouse untuk memunculkan lagi.
+- Pojok kanan bawah: **Tersambung (realtime)** = normal; **Mode cadangan: cek tiap 2 dtk** = Realtime gagal, angka tetap jalan lewat polling.
+- QR berisi alamat halaman live itu sendiri (origin + base). Jadi QR baru benar untuk HP setelah layar dibuka dari alamat GitHub Pages. Saat dev di `localhost`, QR menunjuk ke localhost (tidak bisa dibuka HP); untuk uji HP di jaringan lokal jalankan `npm run dev -- --host` lalu buka layar lewat IP laptop.
+- Layar mencegah laptop tidur (Wake Lock) bila browser mendukung; tetap matikan sleep/screensaver di laptop acara.
+- Sesi uji menampilkan penanda **SESI TEST** di pojok kiri bawah.
 
 ## Struktur repo
 ```
 ├─ AGENTS.md  CLAUDE.md  README.md
 ├─ docs/  PRD ERD Schema Data-model RLS-Policies Migration implementation_plan Audit-log design-notes
 ├─ supabase/migrations/
-├─ scripts/            # rls-smoke, load-sim
+├─ scripts/            # rls-smoke, e2e-vote, e2e-live
 ├─ public/assets/      # logo WM + aset dari Design Kit
 ├─ src/
 │  ├─ pages/ (vote, live, admin)
-│  ├─ lib/ (supabase, device, session, vote, live, results, qr)
+│  ├─ lib/ (rest, supabase, device, session, vote, live, results, qr, tween, dom)
 │  ├─ figure/ (ilustrasi SVG, posture.config.ts)
 │  └─ styles/tokens.css
 └─ .github/workflows/deploy.yml

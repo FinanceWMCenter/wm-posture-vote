@@ -31,8 +31,20 @@ export function createFrameCoalescer<T>(apply: (value: T) => void, schedule: Sch
 export type LiveMode = 'connecting' | 'realtime' | 'polling';
 
 export interface LiveOptions {
+  /** Interval polling cadangan (sebelum/tanpa Realtime). */
   pollMs?: number;
+  /** Poll pengaman saat Realtime aktif: memulihkan layar bila ada event yang hilang (BUG-001). */
+  safetyPollMs?: number;
+  /** Batas tunggu konfirmasi server setelah SUBSCRIBED sebelum dianggap gagal → mode polling. */
+  readyTimeoutMs?: number;
   onMode?: (mode: LiveMode) => void;
+}
+
+/** Pesan `system` dari server Realtime: perubahan DB baru dikirim setelah postgres_changes ok. */
+export function isPostgresChangesReady(payload: unknown): boolean | null {
+  const p = payload as { extension?: string; status?: string } | null;
+  if (!p || p.extension !== 'postgres_changes') return null;
+  return p.status === 'ok';
 }
 
 const STATUSES: readonly SessionStatus[] = ['draft', 'open', 'closed'];
@@ -46,11 +58,13 @@ function toState(row: unknown): LiveSessionState | null {
 export function subscribeLive(
   sessionId: string,
   onState: (state: LiveSessionState) => void,
-  { pollMs = 2000, onMode }: LiveOptions = {},
+  { pollMs = 2000, safetyPollMs = 15000, readyTimeoutMs = 10000, onMode }: LiveOptions = {},
 ): { stop(): void } {
   const out = createFrameCoalescer(onState);
   let stopped = false;
   let timer: ReturnType<typeof setInterval> | null = null;
+  let safety: ReturnType<typeof setInterval> | null = null;
+  let readyTimer: ReturnType<typeof setTimeout> | null = null;
 
   const poll = async () => {
     try {
@@ -60,15 +74,32 @@ export function subscribeLive(
       // diam: polling berikutnya mencoba lagi
     }
   };
+  const clearReadyTimer = () => {
+    if (readyTimer) clearTimeout(readyTimer);
+    readyTimer = null;
+  };
+  const stopSafety = () => {
+    if (safety) clearInterval(safety);
+    safety = null;
+  };
   const startPolling = (announce = true) => {
+    stopSafety();
+    if (announce) onMode?.('polling');
     if (timer || stopped) return;
     timer = setInterval(poll, pollMs);
     void poll();
-    if (announce) onMode?.('polling');
   };
   const stopPolling = () => {
     if (timer) clearInterval(timer);
     timer = null;
+  };
+  /** Server sudah mengirim perubahan DB: polling cepat berhenti, poll pengaman jalan. */
+  const markRealtime = () => {
+    clearReadyTimer();
+    stopPolling();
+    void poll(); // sinkronkan perubahan yang terjadi selama menyambung
+    if (!safety) safety = setInterval(poll, safetyPollMs);
+    onMode?.('realtime');
   };
 
   onMode?.('connecting');
@@ -83,18 +114,32 @@ export function subscribeLive(
         if (s && !stopped) out.push(s);
       },
     )
+    .on('system', {}, (payload: unknown) => {
+      if (stopped) return;
+      const ready = isPostgresChangesReady(payload);
+      if (ready === true) markRealtime();
+      else if (ready === false) {
+        clearReadyTimer();
+        startPolling();
+      }
+    })
     .subscribe((status) => {
       if (stopped) return;
       if (status === 'SUBSCRIBED') {
-        stopPolling();
-        void poll(); // sinkronkan perubahan yang terjadi selama menyambung
-        onMode?.('realtime');
+        // BUG-001: SUBSCRIBED belum berarti perubahan DB sudah dikirim. Polling tetap jalan sampai
+        // pesan system "postgres_changes ok"; tanpa konfirmasi dalam batas waktu → mode polling.
+        clearReadyTimer();
+        readyTimer = setTimeout(() => {
+          readyTimer = null;
+          if (!stopped && !safety) startPolling();
+        }, readyTimeoutMs);
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        clearReadyTimer();
         startPolling();
       }
     });
 
-  // Sampai Realtime tersambung, polling yang memberi data (juga mengisi angka awal). Mode tetap 'connecting'.
+  // Sampai Realtime siap, polling yang memberi data (juga mengisi angka awal). Mode tetap 'connecting'.
   startPolling(false);
 
   const onVisible = () => {
@@ -106,6 +151,8 @@ export function subscribeLive(
     stop() {
       stopped = true;
       stopPolling();
+      stopSafety();
+      clearReadyTimer();
       document.removeEventListener('visibilitychange', onVisible);
       void client.removeChannel(channel);
     },

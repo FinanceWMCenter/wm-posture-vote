@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:smoke": "node scripts/rls-smoke.mjs",
-    "test:e2e:vote": "node scripts/e2e-vote.mjs"
+    "test:e2e:vote": "node scripts/e2e-vote.mjs",
+    "test:e2e:live": "node scripts/e2e-live.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

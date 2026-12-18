@@ -38,6 +38,7 @@ Kerjakan **berurutan**. Tiap fase punya *gate*: jangan lanjut sebelum lulus. Set
 **Gate**: 1 HP vote → `total_votes` naik; scan ulang → "sudah memilih"; tombol Kirim ditekan dua kali cepat → tetap 1 suara; sesi draft/closed → pesan benar; JS ≤ 150 KB gzip.
 
 ## P4 — Layar live + QR + reveal
+**Status: SELESAI untuk yang bisa diuji tanpa perangkat acara (AL-0009).** Tersisa ke P7 (uji nyata): QR terbaca dari ±5 m di proyektor, vote dari HP fisik. Simulasi burst 200 (R-11) diuji di P6 lewat `admin_simulate_votes`.
 **Tugas**: layout 3 kolom 16:9 responsif; 2 QR statis via `qr-code-styling` (error correction H, logo WM ≤ 22%, margin logo, kontras tinggi); tengah: status + total (tween + pulse netral); state draft/open/closed; reveal saat closed (bar & persen dari 0, pemenang, seri); sembunyikan lagi bila dibuka ulang; fullscreen; cursor hide; fallback polling; placeholder kotak untuk ilustrasi (diisi P5).
 **Gate**: vote dari HP → total di layar naik < 2 dtk; selama open tidak ada angka per opsi di layar/network; tutup → reveal benar; QR terbaca dari ±5 m (uji nyata, kedua QR); simulasi burst tidak patah.
 

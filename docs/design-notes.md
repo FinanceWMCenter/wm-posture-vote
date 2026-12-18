@@ -42,6 +42,15 @@ Tumpukan font bawaan perangkat (`--font-sans`), sama dengan sistem asli. Instrum
 ## QR
 - `qr-code-styling`, error correction **H**, logo `icon-512.png` ≤ 22% lebar QR, margin logo.
 - Modul QR **gelap di atas terang** agar mudah dipindai, juga di layar live yang gelap: QR ditaruh di kotak putih. Pustaka QR butuh string warna, jadi nilainya diambil dari token tema terang: modul `#0e234e` (`--primary` terang), latar `#ffffff` (`--card` terang). Tidak ada warna baru.
+- Kotak putih di belakang QR di `live.css` memakai variabel lokal `--qr-tile: #ffffff` dengan nilai yang sama (`--card` terang), karena tema live dipaksa gelap.
+
+## Layar live (P4, AL-0009)
+- Grid 3 kolom: sisi pilihan (kiri `--viz-1`, kanan `--viz-2`) dan tengah (logo putih, judul, badge status, total). Sisi kiri/kanan memakai **CSS subgrid** agar label dan QR selalu sejajar walau label beda jumlah baris (4:3).
+- Ukuran berbasis `vh`/`vw` + `clamp()`: QR 34% tinggi layar di 16:9, 4:3, 21:9 (PRD minimal 28%).
+- Badge status memakai `wm-badge`: draft netral, open `is-good` + titik berkedip, closed `is-warning`. Selalu teks + warna, sesuai aturan status Design Kit.
+- Pulse netral = cincin `--primary` di angka total + "+N", sama untuk vote mana pun.
+- Reveal: QR memudar, kotak hasil (persen besar warna slot + jumlah suara) muncul di tempat yang sama; bar tarik-tambang dua warna; kartu pemenang diberi garis warna slot + sedikit membesar, kartu kalah diredupkan. Seri/nol suara tanpa highlight.
+- Reduced motion: tanpa transisi/pulse/kedip; angka akhir langsung tampil.
 
 ## Deviasi sadar dari Design Kit
 - Design Kit untuk aplikasi kerja menyebut "tanpa ilustrasi besar dan animasi berlebihan". Layar live adalah tampilan acara, dan PRD meminta ilustrasi postur serta animasi reveal. Kompromi: hanya dua warna merek, gerak singkat, tanpa gradien mencolok, dan `prefers-reduced-motion` mematikan animasi.
