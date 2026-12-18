@@ -108,6 +108,16 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0024 — 2026-12-18 — [DATA] Reset sesi test ke 0 setelah uji E2E AL-0022/AL-0023
+- Jenis: DATA (tanpa perubahan kode/skema)
+- Fase/ID rencana: persiapan uji P6/P7
+- File disentuh: Audit-log (entri ini)
+- Ringkasan: `wm-posture-test` (is_test) berisi 22 suara uji dari E2E. Lewat SQL (Composio, satu pernyataan): hapus suara sesi test, `total_votes = 0`, `reset_count` 1 → **2** (wajib, BUG-002: HP yang pernah memilih bisa memilih lagi), catat di `admin_actions` (`reset`, by sql-agent, deleted 22). Sesi `wm-posture-live` tidak disentuh (draft, 0 suara, reset_count 0).
+- Alasan: sesi test bersih sebelum uji oleh user / HP fisik.
+- Dampak ke fitur lain / risiko regresi: tidak ada. Status sesi test tetap `open`.
+- Tes dijalankan & hasil: DB: test total 0 / 0 baris votes / reset_count 2; live 0 / draft. REST publik (anon) membaca `total_votes: 0, reset_count: 2`. Deploy AL-0023 terverifikasi: bundle Pages `vote-B6jC0e4A.js` = build lokal.
+- Bug terkait: BUG-002 (pencegahan diikuti: reset_count dinaikkan).
+
 ### AL-0023 — 2026-12-18 — [FEAT] Figur siluet orang + tulang belakang "x-ray"
 - Jenis: FEAT (visual)
 - Fase/ID rencana: P5 (penyempurnaan ilustrasi), permintaan user "gambar orangnya ga proper" → pilihan "Siluet + tulang belakang"
