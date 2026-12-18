@@ -317,7 +317,17 @@ cross join (values
 ) as o(key, label, ord);
 ```
 Rollback: `delete from public.vote_sessions where slug in ('wm-posture-test','wm-posture-live');` dan `alter publication supabase_realtime drop table public.vote_sessions;`.
-Setelah materi diterima: update teks `question` lewat migration baru (mis. `0005_update_question.sql`).
+Setelah materi diterima: update teks `question` lewat migration baru (lihat 0005).
+
+## 0005 — teks pertanyaan voting (AL-0013)
+```sql
+update public.vote_sessions
+set question = 'Kapan punggungmu paling sering terasa pegal?'
+where slug in ('wm-posture-test', 'wm-posture-live')
+  and question = '{{PERTANYAAN_VOTING}}';
+```
+Hanya data (tanpa perubahan skema/policy). Memicu satu event Realtime UPDATE per sesi (status & total tidak berubah; layar live mengabaikan).
+Rollback: `update public.vote_sessions set question = '{{PERTANYAAN_VOTING}}' where slug in ('wm-posture-test','wm-posture-live');`
 
 ## File migration
 | Blok | File |
@@ -326,11 +336,12 @@ Setelah materi diterima: update teks `question` lewat migration baru (mis. `0005
 | 0002 | `supabase/migrations/20261218100100_functions.sql` |
 | 0003 | `supabase/migrations/20261218100200_rls_grants.sql` |
 | 0004 | `supabase/migrations/20261218100300_realtime_seed.sql` |
+| 0005 | `supabase/migrations/20261218100400_question_text.sql` |
 
 File dibuat otomatis dari blok SQL di dokumen ini (isi identik) dan sudah diuji di Postgres 18 lokal dengan shim role/default privileges ala Supabase (AL-0004).
 
 ## Urutan eksekusi & verifikasi cepat
-1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 (satu file per Run), lalu langkah manual dashboard (passphrase).
+1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 → 0005 (satu file per Run), lalu langkah manual dashboard (passphrase).
 2. Verifikasi: `select slug, status, total_votes from public.vote_sessions;` → 2 baris, total 0; `select count(*) from public.vote_options;` = 4.
 3. Jalankan `supabase/checks/security_tests.sql` → muncul pesan (berbentuk error, disengaja) `HASIL TES KEAMANAN: 19 PASS, 0 FAIL`.
 4. Fungsi admin dengan passphrase benar diverifikasi lewat UI admin (P6).

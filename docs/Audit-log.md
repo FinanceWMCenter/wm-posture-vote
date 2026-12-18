@@ -90,6 +90,21 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0013 — 2026-12-18 — [DB] Migration 0005: teks pertanyaan voting
+- Jenis: DB / DOC
+- Fase/ID rencana: P5 (bagian 1) / Materi
+- File disentuh: supabase/migrations/20261218100400_question_text.sql, docs/Migration.md (blok 0005, tabel file, urutan), Audit-log
+- Ringkasan: `question` kedua sesi diganti dari placeholder `{{PERTANYAAN_VOTING}}` menjadi **"Kapan punggungmu paling sering terasa pegal?"** (keputusan user, AL-0010). Hanya baris yang masih placeholder yang diubah.
+- Alasan: materi diterima.
+- Dampak ke fitur lain / risiko regresi: hanya data; Schema.md & RLS-Policies.md tidak berubah. Layar live yang sedang terbuka baru menampilkan pertanyaan setelah dimuat ulang (pertanyaan dibaca saat layout dibuat).
+- Tes dijalankan & hasil:
+  - Dijalankan di Supabase via SQL (Composio), dengan `returning` untuk verifikasi: 2 baris terupdate (test: open, 39 suara uji; live: draft, 0).
+  - Website Pages: pertanyaan tampil di layar live (1920×1080 dan 1024×768, kolom tengah tanpa overflow) dan di halaman vote 390×844.
+  - Smoke read-only 14/14.
+  - **Uji HP nyata pertama (oleh user)**: scan QR di layar live sesi test dari website Pages → vote tercatat dan total bertambah. Uji lengkap multi-HP/scanner bawaan tetap di P7.
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: lanjut P5 bagian 2 (figur berdiri).
+
 ### AL-0012 — 2026-12-18 — [RELEASE] Repo GitHub + deploy pertama ke GitHub Pages
 - Jenis: RELEASE / CONFIG / DOC
 - Fase/ID rencana: persiapan P7 (dimajukan agar QR berisi alamat final dan HP nyata bisa menguji lebih awal)
