@@ -46,7 +46,8 @@ npm install
 npm run dev
 npm run build
 npm run typecheck
-npm run test          # unit + skrip RLS smoke (butuh .env)
+npm run test          # unit test (vitest)
+npm run test:smoke    # smoke keamanan dari klien nyata (butuh .env); --write = +1 vote uji ke sesi test
 ```
 
 ## Definition of Done (per tugas)

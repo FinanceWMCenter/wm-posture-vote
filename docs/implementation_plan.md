@@ -28,6 +28,7 @@ Kerjakan **berurutan**. Tiap fase punya *gate*: jangan lanjut sebelum lulus. Set
 **Gate**: verifikasi di Migration.md lulus; tes keamanan (RLS-Policies §5) lulus; hasil dicatat.
 
 ## P2 — Lib inti
+**Status: SELESAI (AL-0007).** Vote/admin memakai `lib/rest.ts` (fetch); supabase-js hanya untuk live.
 **Tugas**: `lib/supabase.ts` (klien anon, tanpa auth/persist session), `lib/device.ts` (kode perangkat + cache vote di localStorage, fallback memori), `lib/session.ts` (sesi + opsi by slug), `lib/vote.ts` (`cast_vote` → `VotePageState`, retry idempoten), `lib/live.ts` (fetch awal + Realtime `vote_sessions` + fallback polling 2 dtk + coalesce per frame), `lib/results.ts` (`get_results`, pct dibulatkan total 100%, lead/seri), `scripts/rls-smoke.mjs`.
 **Gate**: unit test turunan angka (pct, lead/seri, pembulatan 100%) dan pemetaan respons `cast_vote`; smoke test dari klien nyata lulus (termasuk `get_results` kosong saat open).
 

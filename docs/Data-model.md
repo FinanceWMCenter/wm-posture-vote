@@ -75,9 +75,11 @@ lead       = opsi dengan vote_count terbesar (seri → null, tampil "Seri")
 Tween total 600 ms; update dari Realtime digabung per `requestAnimationFrame`.
 
 ## 6. Kontrak Query (frontend → Supabase)
+Transport (AL-0007): halaman **vote & admin** memakai `fetch` langsung ke REST (`src/lib/rest.ts`, tanpa supabase-js, agar ringan). Hanya **layar live** memakai `@supabase/supabase-js` (`src/lib/supabase.ts`) untuk Realtime.
+
 | Kebutuhan | Cara | Catatan |
 |---|---|---|
-| Ambil sesi + opsi | `select` `vote_sessions` by `slug` + `vote_options` by `session_id` | publik (anon) |
+| Ambil sesi + opsi | satu request: `vote_sessions?select=…,vote_options(…)&slug=eq.<slug>` (`lib/session.ts`) | publik (anon) |
 | Vote | `rpc('cast_vote', { p_slug, p_option_key, p_token })` | idempoten: retry dengan token sama → `already_voted` |
 | Live total | Realtime `postgres_changes` UPDATE `vote_sessions` filter `id=eq.<id>` | + polling 2 dtk bila channel `CLOSED/ERROR/TIMED_OUT` |
 | Reveal | `rpc('get_results', { p_slug })` saat status `closed` | 0 baris bila belum closed |

@@ -83,6 +83,28 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0007 — 2026-12-18 — [FEAT] P2 Lib inti + unit test + smoke test klien nyata; gate P2 LULUS
+- Jenis: FEAT / DECISION / DOC
+- Fase/ID rencana: P2
+- File disentuh: src/vite-env.d.ts, src/lib/{types,config,rest,device,session,vote,results,supabase,live}.ts, src/lib/{results,vote,device,live}.test.ts, scripts/rls-smoke.mjs, package.json (`test`, `test:smoke`), docs/Data-model.md §6, docs/implementation_plan.md (P2), AGENTS.md & README.md (perintah), Audit-log
+- Ringkasan:
+  - `rest.ts`: fetch ke PostgREST + `ApiError` (status, SQLSTATE, retryable; timeout 10 dtk).
+  - `device.ts`: kode perangkat uuid v4 (fallback `getRandomValues` untuk konteks non-HTTPS) + cache pilihan per slug; fallback memori bila localStorage diblokir.
+  - `session.ts`: sesi + opsi dalam 1 request (embed); `fetchLiveState` untuk polling.
+  - `vote.ts`: `cast_vote` → `VotePageState`, pesan galat Indonesia.
+  - `results.ts`: `computeShares` (persen bulat, total 100%, selisih ke opsi terbesar), `leader` (seri → null), `fetchResults`.
+  - `live.ts`: Realtime UPDATE `vote_sessions` + polling 2 dtk saat belum/tidak tersambung + `createFrameCoalescer` (rAF); sinkron ulang saat tab kembali terlihat.
+  - `supabase.ts`: klien supabase-js hanya untuk live (tanpa persist/refresh auth).
+- Keputusan: halaman vote & admin **tidak** memakai supabase-js (fetch langsung) agar bundle HP ringan; supabase-js hanya di live. `npm test` = unit saja (dipakai CI); smoke dipisah ke `npm run test:smoke` karena butuh .env dan jaringan.
+- Tes dijalankan & hasil:
+  - `typecheck` lulus; `build` lulus; **unit 27/27 PASS** (pct/pembulatan/seri termasuk 3.720 kombinasi acak 2 opsi, pemetaan cast_vote, error jaringan/5xx, kode perangkat, coalescer burst 200 → 1 render).
+  - `npm run test:smoke` (baca saja) ke Supabase: **14 PASS, 0 FAIL** — sesi/opsi terbaca; votes/insert/patch/admin_config/fn_admin_check ditolak 42501; get_results kosong (open & draft); not_found/not_open/invalid_option; passphrase salah 28000 ≥ 0,9 dtk; Realtime SUBSCRIBED.
+  - `--write`: **16 PASS** — vote uji recorded, event Realtime total 0→1 tiba **403 ms** (R-07 < 2 dtk), token sama → already_voted dan total tetap.
+  - **Gate P2 LULUS.**
+- Dampak ke fitur lain / risiko regresi: belum dipakai halaman (P3+). Data: sesi `wm-posture-test` kini berisi 1 suara uji (`total_votes`=1) → reset lewat admin (P6).
+- Bug terkait: -
+- Catatan untuk sesi berikutnya: P3 halaman vote memakai `session.ts` + `vote.ts` + `device.ts` (jangan impor `live.ts`/`supabase.ts` di vote; cek ukuran bundle vote ≤ 150 KB gzip).
+
 ### AL-0006 — 2026-12-18 — [DB] P1 dijalankan di Supabase; gate P1 LULUS (passphrase menyusul)
 - Jenis: DB / CONFIG / RELEASE(db)
 - Fase/ID rencana: P1

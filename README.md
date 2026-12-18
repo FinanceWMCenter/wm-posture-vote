@@ -26,7 +26,9 @@ npm install
 npm run dev         # dev server (base "/")
 npm run build       # typecheck + build ke dist/ (base "/wm-posture-vote/")
 npm run typecheck
-npm run test        # unit test (vitest); smoke test keamanan ditambah di P2
+npm run test        # unit test (vitest)
+npm run test:smoke  # smoke keamanan dari klien nyata (butuh .env); aman saat acara (tidak menulis)
+npm run test:smoke -- --write   # + 1 suara uji ke sesi test & ukur latensi Realtime
 ```
 Catatan: di folder ini (`C:\sistem Voter`), `vite preview` mengembalikan index.html untuk semua path (dugaan: spasi di nama folder; belum dipastikan), padahal isi `dist/` benar. Untuk cek tampilan lokal, pakai `npm run dev`.
 
