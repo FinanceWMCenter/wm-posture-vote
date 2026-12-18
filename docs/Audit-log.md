@@ -99,6 +99,16 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0017 — 2026-12-18 — [DB-DATA] Reset semua data (atas permintaan user, setelah deploy BUG-002)
+- Jenis: CHG (data, bukan skema)
+- Fase/ID rencana: antara P5 dan P6
+- File disentuh: Audit-log
+- Ringkasan: setelah deploy AL-0016 aktif di Pages, satu SQL (Composio) untuk `wm-posture-test` dan `wm-posture-live`: hapus semua `votes` (test: **2** suara E2E; live: 0), `reset_count + 1` untuk sesi test (live tidak disentuh karena belum pernah ada suara), dicatat di `admin_actions` (`reset`, payload `via: sql-agent`, jumlah terhapus). Suara HP user tidak ada karena sebelumnya terblokir cache (BUG-002); barisnya sudah terhapus di AL-0015.
+- Alasan: permintaan user ("reset semua datanya").
+- Dampak: HP yang menyimpan cache lama (string → dianggap `r = 0`) kini tidak cocok dengan `reset_count = 1` → bisa memilih lagi.
+- Tes dijalankan & hasil: REST publik → `wm-posture-test` open/0/reset_count 1, `wm-posture-live` draft/0/reset_count 0.
+- Bug terkait: BUG-002.
+
 ### AL-0016 — 2026-12-18 — [FIX] BUG-002: HP bisa vote lagi setelah reset (migration 0006 `reset_count`)
 - Jenis: FIX + DB
 - Fase/ID rencana: antara P5 dan P6 (dibutuhkan tombol reset P6)
