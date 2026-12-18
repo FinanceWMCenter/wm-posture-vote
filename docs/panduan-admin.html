@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panduan admin WM Posture Vote</title>
+<meta name="claude:search" content="Panduan langkah demi langkah untuk admin voting WM Posture Vote: persiapan, membuka dan menutup voting, mengumumkan hasil, serta mengelola data suara (tabel, unduh CSV, riwayat, reset). Berisi diagram status voting, checklist yang bisa dicentang per tahap, dan tabel penanganan masalah. Mirip SOP atau runbook acara.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0a1020);--ink:light-dark(#0f1b33,#e6ebf5);--muted:light-dark(#4f5e78,#a3b0c8);
+  --card:light-dark(#f4f6fa,#111a2e);--line:light-dark(#dfe5f0,#223052);
+  --navy:#0e234e;--navy2:#0a1838;--orange:#ef8422;--blue:light-dark(#2051b4,#4f82e0);--good:light-dark(#157347,#4cc38a);
+  --chip:light-dark(#0e234e,#e6ebf5);--chipInk:light-dark(#ffffff,#0a1428)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+a{color:inherit}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+/* hero */
+.hero{background:var(--navy);color:#fff}
+.hero h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 14px;font-weight:700;letter-spacing:-.01em}
+.lead{font-size:clamp(17px,1.6vw,19px);max-width:62ch;margin:0 0 20px;color:#dce3f1}
+.lead b{color:#fff}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px;padding:0;list-style:none}
+.links a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;background:#fff;color:var(--navy);font-weight:600;text-decoration:none}
+.links a.alt{background:transparent;color:#fff;border:1px solid #4a5d86}
+.links a:focus-visible,.nav a:focus-visible,button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+/* state flow */
+.flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:0;align-items:stretch}
+.st{background:#fff;color:#0f1b33;border-radius:14px;padding:16px 16px 14px;display:flex;flex-direction:column;gap:8px}
+.st h3{margin:0;font-size:19px;display:flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;background:#9aa6bd;flex:none}
+.st.open .dot{background:#1f9d5b}.st.closed .dot{background:var(--orange)}
+.st dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:14.5px}
+.st dt{color:#4f5e78;font-weight:600}.st dd{margin:0}
+.arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 10px;color:#fff;font-size:13px;text-align:center;gap:6px}
+.arrow svg{width:46px;height:16px}
+.k{display:inline-block;flex:none;background:var(--chip);color:var(--chipInk);border-radius:7px;padding:1px 8px;font-weight:600;font-size:.92em;white-space:nowrap}
+.hero .k{background:var(--orange);color:#0e234e}
+.loop{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:8px 24px;color:#dce3f1;font-size:15px}
+.loop span{display:inline-flex;gap:8px;align-items:baseline}
+@media(max-width:820px){.flow{grid-template-columns:minmax(0,1fr)}.arrow{flex-direction:row;padding:10px 0}.arrow svg{transform:rotate(90deg);width:28px}}
+/* nav */
+.nav{position:static;background:var(--card);border-bottom:1px solid var(--line)}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:5}}
+.nav .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px);max-width:none}
+.nav a{flex:none;padding:10px 12px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;color:var(--ink)}
+.nav a:hover{background:var(--line)}
+.nav .prog{margin-left:auto;flex:none;align-self:center;font-size:14px;color:var(--muted);padding-left:12px;white-space:nowrap}
+/* sections */
+section{border-bottom:1px solid var(--line)}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+h2 small{font-size:15px;font-weight:600;color:var(--muted)}
+.sub{margin:0 0 20px;color:var(--muted);max-width:70ch}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.steps li label{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer}
+.steps input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--orange)}
+.steps li label:has(input:checked){background:var(--card)}
+.steps li label:has(input:checked) .t{text-decoration:line-through;text-decoration-color:var(--orange);color:var(--muted)}
+.t{display:block;font-weight:600}
+.n{display:block;font-size:15px;color:var(--muted);margin-top:2px}
+.note{background:var(--card);border-radius:14px;padding:18px 20px;border-left:5px solid var(--orange)}
+.note.blue{border-left-color:var(--blue)}
+.note h3{margin:0 0 8px;font-size:18px}
+.note p,.note ul{margin:0 0 8px}.note ul{padding-left:20px}.note :last-child{margin-bottom:0}
+/* data tools */
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin-bottom:24px}
+.tool{background:var(--card);border-radius:14px;padding:18px}
+.tool h3{margin:0 0 6px;font-size:18px}
+.tool p{margin:0 0 6px;font-size:15.5px}
+.tool .when{color:var(--muted);font-size:14.5px;margin:0}
+.tool.warn{background:light-dark(#fff3e8,#2a1d10)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{background:var(--card);font-weight:600;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin:8px 0 0;font-size:13.5px}
+.copy{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--navy);color:#fff;border-color:var(--navy)}
+:root[data-theme=dark] button.pri{background:#e6ebf5;color:#0a1428}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri{background:#e6ebf5;color:#0a1428}}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:0;padding:0;list-style:none}
+.rules li{padding:14px 16px;border-radius:12px;background:var(--card)}
+.rules b{display:block}
+footer{color:var(--muted);font-size:14px}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack tr:last-child{border-bottom:0}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:calc(8em + 12px);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--muted)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+ <div class="wrap">
+  <h1>Panduan admin WM Posture Vote</h1>
+  <p class="lead">Saat acara, admin cukup memakai <b>dua tombol</b>: <span class="k">Buka voting</span> saat mulai dan <span class="k">Tutup voting</span> saat selesai. Hasil per pilihan <b>hanya</b> terlihat di halaman admin; HP peserta dan layar besar hanya menampilkan jumlah orang yang sudah memilih. Setelah ditutup, unduh CSV sebagai arsip.</p>
+  <ul class="links">
+   <li><a href="https://financewmcenter.github.io/wm-posture-vote/admin.html?s=wm-posture-live">Halaman admin ↗</a></li>
+   <li><a class="alt" href="https://financewmcenter.github.io/wm-posture-vote/live.html?s=wm-posture-live">Layar besar (ACARA) ↗</a></li>
+   <li><a class="alt" href="https://financewmcenter.github.io/wm-posture-vote/assets/qr-vote-acara.png">QR peserta (PNG) ↗</a></li>
+  </ul>
+
+  <div class="flow" role="img" aria-label="Status voting: Belum dibuka, lalu tombol Buka voting ke Voting terbuka, lalu tombol Tutup voting ke Voting ditutup. Dari ditutup, tombol Buka lagi voting kembali ke terbuka.">
+   <div class="st">
+    <h3><span class="dot"></span>Belum dibuka</h3>
+    <dl>
+     <dt>HP</dt><dd>"Voting belum dibuka"; halaman terbuka sendiri saat dimulai</dd>
+     <dt>Layar</dt><dd>"Voting segera dimulai"</dd>
+     <dt>Admin</dt><dd>Siapkan QR dan layar besar</dd>
+    </dl>
+   </div>
+   <div class="arrow"><span class="k">Buka voting</span><svg viewBox="0 0 46 16" aria-hidden="true"><path d="M2 8h36" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M34 2l9 6-9 6z" fill="currentColor"/></svg></div>
+   <div class="st open">
+    <h3><span class="dot"></span>Voting terbuka</h3>
+    <dl>
+     <dt>HP</dt><dd>Pilih 1 atau 2, lalu <b>Kirim pilihan</b>; tampil "N orang sudah memilih"</dd>
+     <dt>Layar</dt><dd>Badge "Live" dan jumlah orang yang sudah memilih</dd>
+     <dt>Admin</dt><dd>Angka per pilihan diperbarui tiap 2 detik</dd>
+    </dl>
+   </div>
+   <div class="arrow"><span class="k">Tutup voting</span><svg viewBox="0 0 46 16" aria-hidden="true"><path d="M2 8h36" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M34 2l9 6-9 6z" fill="currentColor"/></svg></div>
+   <div class="st closed">
+    <h3><span class="dot"></span>Voting ditutup</h3>
+    <dl>
+     <dt>HP</dt><dd>"Voting sudah ditutup"</dd>
+     <dt>Layar</dt><dd>"Terima kasih!", hasil diumumkan panitia</dd>
+     <dt>Admin</dt><dd>Umumkan hasil, unduh CSV</dd>
+    </dl>
+   </div>
+  </div>
+  <p class="loop">
+   <span><span class="k">Buka lagi voting</span> kembali ke terbuka; yang belum memilih bisa memilih, yang sudah tetap satu suara.</span>
+   <span><span class="k">Reset ke 0</span> menghapus semua suara; untuk sesi ACARA hanya bisa saat voting tidak terbuka.</span>
+  </p>
+ </div>
+</header>
+
+<nav class="nav" aria-label="Bagian panduan">
+ <div class="wrap">
+  <a href="#persiapan">Sebelum acara</a>
+  <a href="#hari-h">Hari-H</a>
+  <a href="#selama">Selama voting</a>
+  <a href="#tutup">Tutup & hasil</a>
+  <a href="#data">Kelola data</a>
+  <a href="#selesai">Setelah acara</a>
+  <a href="#masalah">Kalau ada masalah</a>
+  <span class="prog" id="prog">0 dari 0 langkah</span>
+ </div>
+</nav>
+
+<main>
+<section class="band" id="persiapan">
+ <div class="wrap">
+  <h2>Sebelum acara (H-1) <small class="cnt"></small></h2>
+  <p class="sub">Latihan lengkap memakai <b>Sesi TEST</b>, supaya hari-H tidak ada kejutan. Sesi TEST dan Sesi ACARA terpisah: apa pun yang dilakukan di TEST tidak memengaruhi ACARA.</p>
+  <div class="cols">
+   <ol class="steps">
+    <li><label><input type="checkbox" id="p1"><span><span class="t">Buka dashboard Supabase dan pastikan project aktif</span><span class="n">Project gratis bisa "tertidur" bila lama tidak dipakai. Membukanya sehari sebelumnya mencegah situs gagal saat acara.</span></span></label></li>
+    <li><label><input type="checkbox" id="p2"><span><span class="t">Login ke halaman admin dengan passphrase</span><span class="n">Passphrase hanya disimpan selama tab terbuka. Muat ulang atau <span class="k">Keluar</span> = harus masuk lagi.</span></span></label></li>
+    <li><label><input type="checkbox" id="p3"><span><span class="t">Tab <b>Sesi TEST (uji coba)</b> → <span class="k">Buka voting</span> → scan QR TEST dengan minimal 6 HP</span><span class="n">Campur iPhone dan Android, coba kamera bawaan dan Google Lens. Tiap HP memilih lalu menekan <b>Kirim pilihan</b>.</span></span></label></li>
+    <li><label><input type="checkbox" id="p4"><span><span class="t">Simulasi: tambah 200 suara palsu di kartu "Simulasi (sesi test)"</span><span class="n">Maksimal 500 per klik. Cek angka di layar besar TEST sama dengan total di admin.</span></span></label></li>
+    <li><label><input type="checkbox" id="p5"><span><span class="t">Coba <span class="k">Tutup voting</span>, lihat tabel "Data suara", lalu <span class="k">Unduh CSV (Excel)</span></span><span class="n">Pastikan file terbuka rapi per kolom di Excel.</span></span></label></li>
+    <li><label><input type="checkbox" id="p6"><span><span class="t">Reset Sesi TEST: ketik <code>wm-posture-test</code>, lalu <span class="k">Reset ke 0</span></span><span class="n">Sesi TEST bersih lagi. Riwayat admin akan mencatat reset ini.</span></span></label></li>
+    <li><label><input type="checkbox" id="p7"><span><span class="t">Cek tab <b>Sesi ACARA</b>: status "Belum dibuka" dan 0 suara masuk</span><span class="n">Jangan buka sesi ACARA sebelum waktunya.</span></span></label></li>
+    <li><label><input type="checkbox" id="p8"><span><span class="t">Pasang QR sesi ACARA di slide PPT / cetak</span><span class="n">Ambil dari kartu "QR untuk peserta" (tab Sesi ACARA) → <span class="k">Unduh QR (PNG)</span>. Jangan crop bingkai putihnya; buat minimal ¼ tinggi slide.</span></span></label></li>
+   </ol>
+   <div class="note blue">
+    <h3>Link yang dipakai</h3>
+    <p>Hanya link HP (atau QR-nya) yang boleh dibagikan ke peserta.</p>
+    <div class="tbl"><table class="stack">
+     <thead><tr><th>Untuk</th><th>Sesi ACARA</th><th>Sesi TEST</th></tr></thead>
+     <tbody>
+      <tr><td>HP peserta</td><td><a href="https://financewmcenter.github.io/wm-posture-vote/vote.html?s=wm-posture-live">vote.html?s=wm-posture-live</a></td><td><a href="https://financewmcenter.github.io/wm-posture-vote/vote.html?s=wm-posture-test">vote.html?s=wm-posture-test</a></td></tr>
+      <tr><td>Layar besar</td><td><a href="https://financewmcenter.github.io/wm-posture-vote/live.html?s=wm-posture-live">live.html?s=wm-posture-live</a></td><td><a href="https://financewmcenter.github.io/wm-posture-vote/live.html?s=wm-posture-test">live.html?s=wm-posture-test</a></td></tr>
+      <tr><td>Admin (rahasia)</td><td colspan="2"><a href="https://financewmcenter.github.io/wm-posture-vote/admin.html">admin.html</a>, lalu pilih tab sesinya</td></tr>
+     </tbody>
+    </table></div>
+    <p style="margin-top:10px">Semua alamat diawali <code>https://financewmcenter.github.io/wm-posture-vote/</code>.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="hari-h">
+ <div class="wrap">
+  <h2>Hari-H: siapkan lalu mulai <small class="cnt"></small></h2>
+  <p class="sub">Dua perangkat: laptop admin (halaman admin) dan laptop proyektor (layar besar + slide QR). Boleh satu laptop bila layar besar tidak dipakai.</p>
+  <div class="cols">
+   <ol class="steps">
+    <li><label><input type="checkbox" id="h1"><span><span class="t">Laptop admin: login, pilih tab <b>Sesi ACARA</b></span><span class="n">Badge menunjukkan "Belum dibuka".</span></span></label></li>
+    <li><label><input type="checkbox" id="h2"><span><span class="t">Laptop proyektor: buka layar besar sesi ACARA, klik <span class="k">Layar penuh</span></span><span class="n">Tampil "Voting segera dimulai". Tombol dan kursor hilang sendiri setelah 3 detik diam.</span></span></label></li>
+    <li><label><input type="checkbox" id="h3"><span><span class="t">Tampilkan slide QR</span><span class="n">Peserta boleh scan lebih dulu; HP-nya menunggu di "Voting belum dibuka" dan terbuka sendiri saat dimulai.</span></span></label></li>
+    <li><label><input type="checkbox" id="h4"><span><span class="t">Saat mulai: <span class="k">Buka voting</span> → <span class="k">Ya, lanjutkan</span></span><span class="n">Badge berubah jadi "Voting terbuka". HP yang sudah terbuka ikut terbuka dalam ±10 detik; layar besar menampilkan "Live".</span></span></label></li>
+    <li><label><input type="checkbox" id="h5"><span><span class="t">Umumkan ke peserta</span><span class="n">"Scan QR sekali saja, pilih 1 atau 2, lalu tekan <b>Kirim pilihan</b>. Satu HP satu suara."</span></span></label></li>
+   </ol>
+   <div class="note">
+    <h3>Konfirmasi dua langkah</h3>
+    <p>Setiap tombol status selalu menanyakan dulu ("Buka voting sekarang?"). Pilih <span class="k">Ya, lanjutkan</span> untuk menjalankan atau <span class="k">Batal</span> bila salah klik; tidak ada yang berubah sebelum "Ya".</p>
+    <p>Kalau halaman admin tertutup atau dimuat ulang, voting <b>tetap berjalan</b>. Status disimpan di server, bukan di laptop.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="selama">
+ <div class="wrap">
+  <h2>Selama voting <small class="cnt"></small></h2>
+  <p class="sub">Tidak ada yang perlu diklik. Cukup pantau.</p>
+  <div class="cols">
+   <ol class="steps">
+    <li><label><input type="checkbox" id="s1"><span><span class="t">Pantau kartu "Hasil sementara"</span><span class="n">Jumlah dan persen per pilihan, diperbarui otomatis tiap 2 detik. Pilihan terbanyak diberi tanda "· unggul". Jangan tampilkan layar admin ke proyektor bila hasil belum boleh diumumkan.</span></span></label></li>
+    <li><label><input type="checkbox" id="s2"><span><span class="t">Pantau tabel "Data suara"</span><span class="n">100 suara terbaru dengan jam masuknya; ikut bertambah sendiri.</span></span></label></li>
+    <li><label><input type="checkbox" id="s3"><span><span class="t">Cocokkan angka layar besar dengan total di admin</span><span class="n">Bila berbeda, angka admin yang jadi acuan; muat ulang layar besar.</span></span></label></li>
+   </ol>
+   <div class="note">
+    <h3>Jangan dilakukan saat voting berjalan</h3>
+    <ul>
+     <li>Jangan reset sesi ACARA (sistem juga menguncinya selama terbuka).</li>
+     <li>Jangan bagikan link admin atau passphrase ke peserta.</li>
+     <li>Simulasi tidak tersedia di sesi ACARA, jadi data acara selalu suara asli.</li>
+    </ul>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="tutup">
+ <div class="wrap">
+  <h2>Menutup voting & mengumumkan hasil <small class="cnt"></small></h2>
+  <p class="sub">Layar besar sengaja tidak pernah menampilkan hasil per pilihan; panitia yang mengumumkannya dari halaman admin.</p>
+  <div class="cols">
+   <ol class="steps">
+    <li><label><input type="checkbox" id="t1"><span><span class="t"><span class="k">Tutup voting</span> → <span class="k">Ya, lanjutkan</span></span><span class="n">Badge "Voting ditutup". HP peserta: "Voting sudah ditutup"; layar besar: "Terima kasih!". Suara yang sudah masuk tetap aman.</span></span></label></li>
+    <li><label><input type="checkbox" id="t2"><span><span class="t">Baca hasil di kartu "Hasil sementara"</span><span class="n">Angka sudah final setelah ditutup. Umumkan jumlah dan persen tiap pilihan.</span></span></label></li>
+    <li><label><input type="checkbox" id="t3"><span><span class="t">Screenshot kartu hasil dan <span class="k">Unduh CSV (Excel)</span> untuk arsip</span><span class="n">Lakukan sebelum reset apa pun.</span></span></label></li>
+   </ol>
+   <div class="note blue">
+    <h3>Perlu dibuka lagi?</h3>
+    <p>Klik <span class="k">Buka lagi voting</span>. Peserta yang belum memilih bisa memilih; HP yang sudah memilih tetap "Kamu sudah memilih". Tutup lagi bila sudah selesai.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="data">
+ <div class="wrap">
+  <h2>Kelola data</h2>
+  <p class="sub">Semua alat data ada di halaman admin, per sesi (pilih tab TEST atau ACARA dulu).</p>
+  <div class="tools">
+   <div class="tool"><h3>Hasil sementara</h3><p>Total suara, jumlah dan persen per pilihan, tanda "unggul".</p><p class="when">Kapan: sepanjang acara dan saat mengumumkan hasil.</p></div>
+   <div class="tool"><h3>Data suara</h3><p>Tabel 100 suara terbaru: No, Waktu, Pilihan, Jenis (Asli/Simulasi). Tombol <span class="k">Muat ulang tabel</span> bila perlu.</p><p class="when">Kapan: memantau suara masuk, cek jam suara pertama/terakhir.</p></div>
+   <div class="tool"><h3>Unduh CSV (Excel)</h3><p>Semua suara sesi itu dalam satu file, misalnya <code>suara-wm-posture-live-20261218-2105.csv</code>. Langsung terbagi per kolom di Excel.</p><p class="when">Kapan: setelah voting ditutup, dan sebelum reset.</p></div>
+   <div class="tool"><h3>Riwayat admin</h3><p>30 aksi terakhir: "Voting dibuka", "Voting ditutup", "Reset suara ke 0", "Simulasi +N suara".</p><p class="when">Kapan: mengecek siapa/kapan sesi dibuka, ditutup, atau di-reset.</p></div>
+   <div class="tool warn"><h3>Reset suara</h3><p>Menghapus <b>semua</b> suara sesi itu dan tidak bisa dibatalkan. Ketik nama sesi (<code>wm-posture-live</code> / <code>wm-posture-test</code>) lalu <span class="k">Reset ke 0</span>. Setelah reset, semua HP bisa memilih lagi.</p><p class="when">Sesi ACARA: hanya bila voting tidak terbuka. Unduh CSV dulu.</p></div>
+   <div class="tool"><h3>Simulasi</h3><p>Menambah 1–500 suara palsu ke satu pilihan, ditandai "Simulasi" di tabel dan CSV.</p><p class="when">Hanya di Sesi TEST, untuk uji layar besar.</p></div>
+  </div>
+  <div class="cols">
+   <div>
+    <h3 style="margin:0 0 10px;font-size:20px">Isi file CSV</h3>
+    <div class="tbl"><table class="stack">
+     <thead><tr><th>Kolom</th><th>Isi</th><th>Contoh</th></tr></thead>
+     <tbody>
+      <tr><td>No</td><td>Urutan suara masuk (1 = paling awal)</td><td>1</td></tr>
+      <tr><td>Waktu</td><td>Jam masuk, waktu laptop admin</td><td>2026-12-18 21:05:09</td></tr>
+      <tr><td>Pilihan</td><td>Nomor pilihan</td><td>1</td></tr>
+      <tr><td>Label pilihan</td><td>Teks pilihan</td><td>Saat badan membungkuk</td></tr>
+      <tr><td>Jenis</td><td>Asli dari HP, atau Simulasi</td><td>Asli</td></tr>
+     </tbody>
+    </table></div>
+   </div>
+   <div class="note blue">
+    <h3>Apa yang disimpan</h3>
+    <ul>
+     <li>Disimpan: pilihan, jam masuk, dan kode acak per HP (hanya untuk mencegah suara ganda).</li>
+     <li>Tidak disimpan: nama, nomor HP, IP, atau data pribadi lain.</li>
+     <li>Kode HP tidak pernah ditampilkan di tabel maupun CSV.</li>
+    </ul>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="selesai">
+ <div class="wrap">
+  <h2>Setelah acara <small class="cnt"></small></h2>
+  <div class="cols">
+   <ol class="steps">
+    <li><label><input type="checkbox" id="e1"><span><span class="t">Pastikan sesi ACARA berstatus "Voting ditutup"</span></span></label></li>
+    <li><label><input type="checkbox" id="e2"><span><span class="t">Simpan CSV final dan screenshot hasil di folder arsip</span></span></label></li>
+    <li><label><input type="checkbox" id="e3"><span><span class="t">Ganti passphrase admin</span><span class="n">Supabase → SQL Editor → jalankan perintah di samping dengan passphrase baru yang panjang. Jangan simpan passphrase di chat, dokumen, atau repo.</span></span></label></li>
+    <li><label><input type="checkbox" id="e4"><span><span class="t">Klik <span class="k">Keluar</span> di halaman admin dan tutup tab</span></span></label></li>
+   </ol>
+   <div class="note">
+    <h3>Perintah ganti passphrase</h3>
+    <p>Ganti <code>PASSPHRASE-BARU-YANG-PANJANG</code> sebelum menjalankan. Passphrase lama langsung tidak berlaku; admin yang sedang login akan diminta masuk lagi.</p>
+    <pre id="sql">insert into public.admin_config(id, passphrase_hash)
+values (1, extensions.crypt('PASSPHRASE-BARU-YANG-PANJANG', extensions.gen_salt('bf')))
+on conflict (id) do update set passphrase_hash = excluded.passphrase_hash;</pre>
+    <div class="copy"><span id="copied" aria-live="polite"></span><button type="button" id="copy">Salin perintah</button></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="masalah">
+ <div class="wrap">
+  <h2>Kalau ada masalah</h2>
+  <div class="tbl"><table class="stack">
+   <thead><tr><th>Yang terlihat</th><th>Penyebab</th><th>Yang dilakukan</th></tr></thead>
+   <tbody>
+    <tr><td>HP: "Voting belum dibuka"</td><td>Sesi ACARA belum dibuka, atau yang dibuka tab TEST</td><td>Cek tab Sesi ACARA berstatus "Voting terbuka". HP ikut terbuka ±10 detik, atau tekan Muat ulang.</td></tr>
+    <tr><td>HP: "Kamu sudah memilih" padahal belum</td><td>HP/browser itu sudah pernah dipakai memilih</td><td>Minta pakai HP sendiri. Satu HP satu suara.</td></tr>
+    <tr><td>Peserta ingin ganti pilihan</td><td>Pilihan final setelah "Kirim pilihan"</td><td>Tidak bisa diubah. Sebelum menekan Kirim, pilihan masih bisa diganti.</td></tr>
+    <tr><td>HP: "Belum berhasil"</td><td>Koneksi internet HP</td><td>Tekan "Coba lagi". Suara tidak akan tercatat dobel.</td></tr>
+    <tr><td>HP: "Sesi tidak ditemukan"</td><td>Link terpotong atau QR lain</td><td>Scan ulang QR resmi dari panitia.</td></tr>
+    <tr><td>Admin kembali ke layar login</td><td>Halaman dimuat ulang, atau passphrase diganti</td><td>Masuk lagi. Voting tetap berjalan selama itu.</td></tr>
+    <tr><td>Admin: "Koneksi terputus, mencoba lagi…"</td><td>Internet laptop admin</td><td>Cek wifi; halaman mencoba sendiri. Suara peserta tetap masuk ke server.</td></tr>
+    <tr><td>Tombol Reset abu-abu di Sesi ACARA</td><td>Voting masih terbuka (pengaman)</td><td>Tutup voting, unduh CSV, baru reset bila memang perlu.</td></tr>
+    <tr><td>Angka layar besar tidak naik</td><td>Koneksi laptop proyektor</td><td>Muat ulang halaman layar besar. Angka admin tetap acuan.</td></tr>
+    <tr><td>QR sulit dipindai</td><td>QR terlalu kecil atau silau proyektor</td><td>Perbesar QR di slide, turunkan kecerahan, atau bagikan link HP.</td></tr>
+    <tr><td>Semua halaman gagal memuat data</td><td>Project Supabase tertidur</td><td>Buka dashboard Supabase dan aktifkan lagi (Restore), tunggu beberapa menit.</td></tr>
+   </tbody>
+  </table></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap">
+  <h2>Aturan penting</h2>
+  <ul class="rules">
+   <li><b>Link admin dan passphrase hanya untuk panitia.</b>Peserta cukup QR atau link HP.</li>
+   <li><b>Hasil per pilihan hanya di admin.</b>HP dan layar besar hanya menunjukkan jumlah orang yang sudah memilih, juga setelah ditutup.</li>
+   <li><b>Reset tidak bisa dibatalkan.</b>Unduh CSV dulu. Sesi ACARA tidak bisa di-reset saat terbuka.</li>
+   <li><b>Latihan di Sesi TEST, acara di Sesi ACARA.</b>Keduanya terpisah; selalu cek tab yang aktif sebelum menekan tombol.</li>
+  </ul>
+ </div>
+</section>
+</main>
+
+<footer class="band"><div class="wrap">Panduan ini sesuai aplikasi per 18 Desember 2026 (tabel data, CSV, dan riwayat admin sudah tersedia). Centang langkah hanya tersimpan di browser ini. <button type="button" id="clear">Kosongkan semua centang</button></div></footer>
+
+<script>
+{
+  const KEY = 'wmpv-admin-guide-v1';
+  const boxes = [...document.querySelectorAll('.steps input[type=checkbox]')];
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  const count = () => {
+    for (const sec of document.querySelectorAll('section')) {
+      const c = sec.querySelector('.cnt');
+      if (!c) continue;
+      const bs = [...sec.querySelectorAll('.steps input')];
+      c.textContent = `${bs.filter(b => b.checked).length} dari ${bs.length} selesai`;
+    }
+    document.getElementById('prog').textContent = `${boxes.filter(b => b.checked).length} dari ${boxes.length} langkah`;
+  };
+  const store = () => {
+    const s = {};
+    for (const b of boxes) if (b.checked) s[b.id] = 1;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  };
+  for (const b of boxes) {
+    if (saved[b.id]) b.checked = true;
+    b.addEventListener('change', () => { store(); count(); });
+  }
+  document.getElementById('clear').addEventListener('click', () => {
+    for (const b of boxes) b.checked = false;
+    store(); count();
+  });
+  document.getElementById('copy').addEventListener('click', async () => {
+    const out = document.getElementById('copied');
+    try {
+      await navigator.clipboard.writeText(document.getElementById('sql').textContent);
+      out.textContent = 'Perintah disalin.';
+    } catch (e) {
+      out.textContent = 'Tidak bisa menyalin otomatis; blok teksnya lalu salin manual.';
+    }
+  });
+  addEventListener('claude:export', e => e.detail.setRows('.steps', boxes.map(b => {
+    const li = b.closest('li');
+    return { Tahap: li.closest('section').querySelector('h2').firstChild.textContent.trim(), Langkah: li.querySelector('.t').textContent, Catatan: li.querySelector('.n')?.textContent || '', Selesai: b.checked ? 'Ya' : 'Belum' };
+  })));
+  count();
+}
+</script>
+</body>
+</html>

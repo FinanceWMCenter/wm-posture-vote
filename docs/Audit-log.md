@@ -108,6 +108,16 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0027 — 2026-12-18 — [DOCS] Panduan admin (artifact) dari persiapan sampai kelola data
+- Jenis: DOCS
+- Fase/ID rencana: persiapan P7 (checklist hari-H); permintaan user "artifact flow untuk si admin dari mulai sampai selesai serta kelola datanya"
+- File disentuh: docs/panduan-admin.html (baru, sumber artifact), Audit-log
+- Ringkasan: halaman panduan untuk panitia/admin: diagram status (Belum dibuka → Buka voting → Terbuka → Tutup voting → Ditutup, + Buka lagi & Reset) dengan apa yang terlihat di HP/layar besar/admin; checklist bercentang per tahap (H-1 latihan di Sesi TEST, hari-H, selama voting, tutup & umumkan hasil, setelah acara); kartu kelola data (hasil, tabel data, CSV, riwayat, reset, simulasi) + isi kolom CSV + apa yang disimpan; tabel penanganan masalah; perintah ganti passphrase (placeholder, tanpa passphrase asli). Teks tombol & pesan dicocokkan dengan kode (admin.ts, lib/admin.ts, vote.ts, live.ts). Dibuat sebagai artifact claude.ai (privat milik user): https://claude.ai/artifact/QF2FzVNbzv4PUVBQHnrvzY
+- Alasan: permintaan user; SOP admin untuk hari-H.
+- Dampak ke fitur lain / risiko regresi: tidak ada (dokumen; tidak ikut build Vite). **Bila teks tombol/alur admin berubah, perbarui panduan ini dan publish ulang artifact-nya.**
+- Tes dijalankan & hasil: tampilan dicek di 1280 px dan emulasi HP 390 px (tanpa scroll ke samping; chip tombol diperbaiki agar tidak terpotong). Tidak ada secret di file.
+- Bug terkait: tidak ada.
+
 ### AL-0026 — 2026-12-18 — [CONFIG] QR peserta sesi ACARA dihosting di Pages
 - Jenis: CONFIG (aset statis)
 - Fase/ID rencana: persiapan P7; permintaan user (QR untuk PPT, ditampilkan di chat)
