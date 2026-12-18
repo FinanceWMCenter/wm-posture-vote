@@ -43,6 +43,7 @@ Tumpukan font bawaan perangkat (`--font-sans`), sama dengan sistem asli. Instrum
 - `qr-code-styling`, error correction **H**, logo `icon-512.png` ≤ 22% lebar QR, margin logo.
 - Modul QR **gelap di atas terang** agar mudah dipindai, juga di layar live yang gelap: QR ditaruh di kotak putih. Pustaka QR butuh string warna, jadi nilainya diambil dari token tema terang: modul `#0e234e` (`--primary` terang), latar `#ffffff` (`--card` terang). Tidak ada warna baru.
 - Sejak AL-0019 hanya **satu QR per sesi**, dibuat di halaman admin (kartu "QR untuk peserta", `--qr-tile: #ffffff` = `--card` terang) dan diunduh sebagai PNG 1200 px dengan **zona sepi 120 px** (±4 modul) untuk dicetak. Layar besar tidak lagi menampilkan QR.
+- QR sesi ACARA siap pakai (AL-0026): `public/assets/qr-vote-acara.png` (1200 px, zona sepi 120 px). Buat ulang dari admin bila domain/base/slug berubah.
 
 ## Halaman admin (P6, AL-0018)
 - Tema ikut perangkat; kartu `wm-card`, tombol `wm-btn-*`, badge status `wm-badge` (terbuka = `is-good`, ditutup = `is-critical`, belum dibuka = netral), selalu dengan teks.

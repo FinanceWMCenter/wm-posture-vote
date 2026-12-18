@@ -108,6 +108,16 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0026 — 2026-12-18 — [CONFIG] QR peserta sesi ACARA dihosting di Pages
+- Jenis: CONFIG (aset statis)
+- Fase/ID rencana: persiapan P7; permintaan user (QR untuk PPT, ditampilkan di chat)
+- File disentuh: public/assets/qr-vote-acara.png (baru), docs/design-notes.md (§QR), Audit-log
+- Ringkasan: PNG QR sesi ACARA (1200×1200, zona sepi 120 px, logo WM, koreksi H) dibuat dengan `renderQr` yang sama dengan tombol "Unduh QR" admin, disimpan di `public/assets/qr-vote-acara.png` → https://financewmcenter.github.io/wm-posture-vote/assets/qr-vote-acara.png. Didekode ulang (jsQR) = `https://financewmcenter.github.io/wm-posture-vote/vote.html?s=wm-posture-live`. Salinan lokal untuk PPT: folder Unduhan "QR WM Posture Vote" (juga versi TEST).
+- Alasan: user butuh gambar QR siap tempel; tautan permanen memudahkan unduh ulang.
+- Dampak ke fitur lain / risiko regresi: tidak ada (aset statis, tidak dimuat halaman mana pun). Bila domain/base/slug berubah, file ini **wajib dibuat ulang** (unduh dari admin) — QR di admin selalu mengikuti alamat yang dibuka.
+- Tes dijalankan & hasil: dekode PNG lokal = link benar; setelah deploy, file di Pages diunduh & didekode ulang (lihat laporan di chat).
+- Bug terkait: tidak ada.
+
 ### AL-0025 — 2026-12-18 — [FEAT][DB] Admin: tabel data suara + unduh CSV + riwayat admin (migration 0008)
 - Jenis: FEAT + DB (migration baru)
 - Fase/ID rencana: P6 (tambahan dari user: "ada opsi data table nya"). Keputusan: non-tujuan PRD "tidak ada export CSV" dibatalkan atas permintaan user.
