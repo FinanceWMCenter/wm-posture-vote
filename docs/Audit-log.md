@@ -90,6 +90,16 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0015 — 2026-12-18 — [DB-DATA] Reset sesi test ke 0 (atas permintaan user, sebelum P6)
+- Jenis: CHG (data, bukan skema)
+- Fase/ID rencana: antara P5 dan P6
+- File disentuh: Audit-log
+- Ringkasan: user meminta data di-reset dari 0. Halaman admin belum ada, passphrase tidak dipegang agent → dijalankan langsung via SQL (Composio), dibatasi `slug = 'wm-posture-test' and is_test = true`: hapus semua `votes` sesi test (**48 suara uji**: smoke, E2E, reveal nyata, uji HP user) dan catat di `admin_actions` (`action = 'reset'`, payload `via: sql-agent`, jumlah terhapus) agar jejaknya sama dengan `admin_reset_session`.
+- Alasan: permintaan user.
+- Dampak: sesi test total 0 (status tetap open); sesi acara `wm-posture-live` tidak disentuh (0, draft). HP yang pernah vote di sesi test masih menyimpan cache "sudah memilih" sampai fitur P6 (izinkan vote lagi setelah reset) selesai atau data browser dihapus.
+- Tes dijalankan & hasil: REST publik → `wm-posture-test` open/0, `wm-posture-live` draft/0 (trigger menurunkan `total_votes` dengan benar).
+- Bug terkait: -
+
 ### AL-0014 — 2026-12-18 — [FEAT] P5 Ilustrasi postur 2D (figur berdiri); gate P5 LULUS (uji jarak jauh di P7)
 - Jenis: FEAT / DOC
 - Fase/ID rencana: P5
