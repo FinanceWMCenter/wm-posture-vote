@@ -77,6 +77,8 @@ Index: `votes_session_option_idx (session_id, option_id)`.
 | `admin_reset_session(p_pass, p_session)` | RPC | definer | admin | hapus semua vote sesi + `reset_count += 1` (ditolak untuk sesi live yang `open`) |
 | `admin_simulate_votes(p_pass, p_session, p_option_key, p_count)` | RPC | definer | admin | tambah vote simulasi (hanya `is_test`, 1-500) |
 | `admin_get_results(p_pass, p_session)` | RPC → table | definer | admin | hitungan per opsi kapan saja |
+| `admin_list_votes(p_pass, p_session, p_limit=1000, p_offset=0)` | RPC → table | definer | admin | tabel data (0008): `vote_no` (urutan masuk), `created_at`, `option_key`, `label`, `sort_order`, `is_simulated`; terbaru dulu; limit 1..5000. **Tanpa `voter_token`** |
+| `admin_list_actions(p_pass, p_session, p_limit=50)` | RPC → table | definer | admin | riwayat admin (0008): `created_at`, `action`, `payload`; terbaru dulu; limit 1..200 |
 
 Trigger dibuat per-statement agar simulasi/reset ratusan baris hanya menghasilkan 1 UPDATE `vote_sessions` (1 event Realtime).
 

@@ -359,6 +359,53 @@ revoke execute on function public.get_results(text) from anon, authenticated;
 Konsep baru: tidak ada reveal publik; HP & layar besar hanya menampilkan `total_votes`. Hasil per opsi hanya lewat `admin_get_results` (passphrase). Fungsi `get_results` dipertahankan (tanpa grant publik). Tidak ada perubahan tabel/policy.
 Rollback: `grant execute on function public.get_results(text) to anon, authenticated;` (hanya bila reveal publik dikembalikan; frontend sekarang tidak memanggilnya).
 
+## 0008 — tabel data admin: daftar suara + riwayat (AL-0025)
+```sql
+-- Tabel votes & admin_actions tetap tertutup total untuk publik (tanpa grant), tidak masuk Realtime.
+
+create or replace function public.admin_list_votes(p_pass text, p_session uuid, p_limit int default 1000, p_offset int default 0)
+returns table(vote_no bigint, created_at timestamptz, option_key text, label text, sort_order int, is_simulated boolean)
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform public.fn_admin_check(p_pass);
+  if p_limit is null or p_limit < 1 or p_limit > 5000 then raise exception 'limit harus 1..5000'; end if;
+  if p_offset is null or p_offset < 0 then raise exception 'offset harus >= 0'; end if;
+  -- vote_no = urutan masuk (1 = paling awal); hasil diurutkan terbaru dulu.
+  return query
+    select x.n, x.t, x.k, x.l, x.so, x.sim
+      from (
+        select row_number() over (order by v.created_at, v.id) as n,
+               v.created_at as t, o.key as k, o.label as l, o.sort_order as so, v.is_simulated as sim
+          from public.votes v
+          join public.vote_options o on o.id = v.option_id
+         where v.session_id = p_session
+      ) x
+     order by x.n desc
+     limit p_limit offset p_offset;
+end $$;
+
+create or replace function public.admin_list_actions(p_pass text, p_session uuid, p_limit int default 50)
+returns table(created_at timestamptz, action text, payload jsonb)
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform public.fn_admin_check(p_pass);
+  if p_limit is null or p_limit < 1 or p_limit > 200 then raise exception 'limit harus 1..200'; end if;
+  return query
+    select a.created_at, a.action, a.payload
+      from public.admin_actions a
+     where a.session_id = p_session
+     order by a.id desc
+     limit p_limit;
+end $$;
+
+revoke execute on function public.admin_list_votes(text, uuid, int, int) from public;
+revoke execute on function public.admin_list_actions(text, uuid, int)    from public;
+grant  execute on function public.admin_list_votes(text, uuid, int, int) to anon, authenticated;
+grant  execute on function public.admin_list_actions(text, uuid, int)    to anon, authenticated;
+```
+Dua RPC baru berpassphrase (pola sama dengan RPC admin lain). `admin_list_votes` sengaja **tidak** mengembalikan `voter_token` (kode perangkat tidak pernah keluar dari DB). Tidak ada perubahan tabel/policy/Realtime. Urutan `vote_no`: `created_at` lalu `id` (suara simulasi satu batch punya waktu sama → urutannya stabil tapi acak di dalam batch).
+Rollback: `drop function public.admin_list_votes(text, uuid, int, int); drop function public.admin_list_actions(text, uuid, int);` (kartu tabel di admin lalu menampilkan "Gagal memuat tabel").
+
 ## File migration
 | Blok | File |
 |---|---|
@@ -369,11 +416,12 @@ Rollback: `grant execute on function public.get_results(text) to anon, authentic
 | 0005 | `supabase/migrations/20261218100400_question_text.sql` |
 | 0006 | `supabase/migrations/20261218100500_reset_count.sql` |
 | 0007 | `supabase/migrations/20261218100600_results_admin_only.sql` |
+| 0008 | `supabase/migrations/20261218100700_admin_data_tables.sql` |
 
 File dibuat otomatis dari blok SQL di dokumen ini (isi identik) dan sudah diuji di Postgres 18 lokal dengan shim role/default privileges ala Supabase (AL-0004).
 
 ## Urutan eksekusi & verifikasi cepat
-1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 (satu file per Run), lalu langkah manual dashboard (passphrase).
+1. SQL Editor: jalankan 0001 → 0002 → 0003 → 0004 → 0005 → 0006 → 0007 → 0008 (satu file per Run), lalu langkah manual dashboard (passphrase).
 2. Verifikasi: `select slug, status, total_votes from public.vote_sessions;` → 2 baris, total 0; `select count(*) from public.vote_options;` = 4.
-3. Jalankan `supabase/checks/security_tests.sql` → muncul pesan (berbentuk error, disengaja) `HASIL TES KEAMANAN: 19 PASS, 0 FAIL`.
+3. Jalankan `supabase/checks/security_tests.sql` → muncul pesan (berbentuk error, disengaja) `HASIL TES KEAMANAN: 22 PASS, 0 FAIL`.
 4. Fungsi admin dengan passphrase benar diverifikasi lewat UI admin (P6).

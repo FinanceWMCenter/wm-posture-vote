@@ -85,6 +85,14 @@ let unauthorized = false;
 let leaked = 0; // RPC admin yang lolos ke server (harus 0)
 const b64 = (s) => Buffer.from(s).toString('base64');
 const H = [{ name: 'Content-Type', value: 'application/json' }, { name: 'Access-Control-Allow-Origin', value: '*' }];
+// Tabel data (AL-0025): suara palsu dari hitungan palsu, terbaru dulu; riwayat palsu ikut aksi.
+const fakeActions = [];
+const OPT = [['bungkuk', 1, 'Saat badan membungkuk'], ['belakang', 2, 'Saat badan condong ke belakang']];
+const voteRows = () => {
+  const out = []; let n = 0;
+  for (const [k, so, label] of OPT) for (let i = 0; i < fake[k]; i++) { n++; out.push({ vote_no: n, created_at: new Date(Date.now() - (5000 - n) * 1000).toISOString(), option_key: k, label, sort_order: so, is_simulated: k === 'belakang' }); }
+  return out.reverse();
+};
 const rowsOf = () => [
   { option_key: 'bungkuk', label: 'Saat badan membungkuk', sort_order: 1, vote_count: fake.bungkuk },
   { option_key: 'belakang', label: 'Saat badan condong ke belakang', sort_order: 2, vote_count: fake.belakang },
@@ -102,9 +110,12 @@ listeners.push(async (m) => {
       if (unauthorized || body.p_pass !== MOCK_PASS) return void (await reply(403, { code: '28000', message: 'unauthorized' }));
       if (fn === 'admin_login_check') return void (await reply(200, true));
       if (fn === 'admin_get_results') return void (await reply(200, rowsOf()));
-      if (fn === 'admin_set_status') { fakeStatus[body.p_session] = body.p_status; return void (await reply(200, null)); }
-      if (fn === 'admin_reset_session') { fake.bungkuk = 0; fake.belakang = 0; return void (await reply(200, null)); }
-      if (fn === 'admin_simulate_votes') { fake[body.p_option_key] += body.p_count; return void (await reply(200, body.p_count)); }
+      const act = (action, payload) => fakeActions.unshift({ created_at: new Date().toISOString(), action, payload });
+      if (fn === 'admin_set_status') { fakeStatus[body.p_session] = body.p_status; act('set_status', { status: body.p_status }); return void (await reply(200, null)); }
+      if (fn === 'admin_reset_session') { fake.bungkuk = 0; fake.belakang = 0; act('reset', null); return void (await reply(200, null)); }
+      if (fn === 'admin_simulate_votes') { fake[body.p_option_key] += body.p_count; act('simulate', { option: body.p_option_key, count: body.p_count }); return void (await reply(200, body.p_count)); }
+      if (fn === 'admin_list_votes') return void (await reply(200, voteRows().slice(body.p_offset, body.p_offset + body.p_limit)));
+      if (fn === 'admin_list_actions') return void (await reply(200, fakeActions.slice(0, body.p_limit)));
       leaked++;
       return void (await send('Fetch.failRequest', { requestId, errorReason: 'Failed' }));
     }
@@ -137,6 +148,13 @@ const leakCheck = await evaluate(`[JSON.stringify(localStorage), JSON.stringify(
 check('M2', 'passphrase tidak ada di localStorage/sessionStorage/URL/cookie/input', !leakCheck.includes(MOCK_PASS) && (await evaluate('location.search')) === '?s=wm-posture-test');
 await shot('02-dasbor-test');
 const qrInfo = await evaluate(`({ svg: !!document.querySelector('.admin-qr svg'), link: document.querySelector('.admin-link')?.textContent })`);
+const table = () => evaluate(`({ n: document.querySelectorAll('.admin-data tbody tr').length, first: document.querySelector('.admin-data tbody tr td')?.textContent, info: document.querySelector('.admin-data-info')?.textContent, hist: [...document.querySelectorAll('.admin-history tbody tr')].map(r => r.lastElementChild.textContent) })`);
+await waitFor(`document.querySelector('.admin-data-info')?.textContent === '4 suara'`, 4000);
+const t1 = await table();
+check('M16', 'tabel data: 4 suara, terbaru dulu (#4), riwayat kosong', t1.n === 4 && t1.first === '4' && t1.info === '4 suara' && t1.hist.join() === 'Belum ada aksi.', JSON.stringify(t1));
+const cells = await evaluate(`[...document.querySelectorAll('.admin-data tbody tr')[3].children].map(c => c.textContent)`);
+const headTxt = await evaluate(`document.querySelector('.admin-data thead').textContent`);
+check('M16b', 'baris tabel: no, jam, pilihan + label, jenis; tanpa kolom kode perangkat', cells.length === 4 && cells[0] === '1' && /^\d{2}:\d{2}:\d{2}$/.test(cells[1]) && cells[2] === 'Pilihan 1 · Saat badan membungkuk' && cells[3] === 'Asli' && !/token|perangkat/i.test(headTxt), JSON.stringify(cells));
 check('M2b', 'kartu QR tunggal: QR ter-render, link vote tanpa ?o= (satu QR untuk semua)', qrInfo.svg && qrInfo.link === `${BASE.replace(/\/$/, '')}/vote.html?s=wm-posture-test`, JSON.stringify(qrInfo));
 check('M2c', 'tombol Unduh QR (PNG) & Salin link tersedia', (await btnDisabled('Unduh QR (PNG)')) === false && (await btnDisabled('Salin link')) === false);
 const DL = join(OUT, 'unduhan');
@@ -150,6 +168,14 @@ check('M2d', 'Unduh QR → file qr-wm-posture-test.png (PNG valid)', pngOk, Stri
 
 fake.bungkuk = 10;
 check('M3', 'angka ter-update otomatis ≤ 3 dtk tanpa reload', await waitFor(`document.querySelector('.admin-total-num').textContent === '11'`, 3500), await counts());
+const t2ok = await waitFor(`document.querySelector('.admin-data-info')?.textContent === '11 suara' && document.querySelector('.admin-data tbody tr td')?.textContent === '11'`, 3500);
+check('M17', 'tabel data ikut ter-update otomatis (11 suara, #11 di atas)', t2ok, JSON.stringify(await table()));
+for (const f of readdirSync(DL)) if (f.endsWith('.csv')) rmSync(join(DL, f));
+await clickText('Unduh CSV (Excel)');
+let csvName = null;
+for (let i = 0; i < 50 && !csvName; i++) { await sleep(200); csvName = readdirSync(DL).find((f) => /^suara-wm-posture-test-\d{8}-\d{4}\.csv$/.test(f)) ?? null; }
+const csv = csvName ? readFileSync(join(DL, csvName), 'utf8').split('\r\n') : [];
+check('M18', 'Unduh CSV → semua suara (11), sep=;, header, urut dari #1, label & jenis', csv[0] === 'sep=;' && csv[1] === 'No;Waktu;Pilihan;Label pilihan;Jenis' && csv.length === 2 + 11 + 1 && /^1;\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2};1;Saat badan membungkuk;Asli$/.test(csv[2]) && /^11;.*;2;Saat badan condong ke belakang;Simulasi$/.test(csv[12]) && (await q('.admin-flash')) === 'CSV diunduh: 11 suara.', `${csvName} ${csv.slice(0, 3).join(' | ')}`);
 
 // Status: konfirmasi dua langkah
 const before = calls.length;
@@ -161,6 +187,7 @@ await clickText('Ya, lanjutkan');
 await waitFor(`document.querySelector('.admin-card-head .wm-badge')?.textContent === 'Voting ditutup'`);
 const sc = calls.find((c) => c.fn === 'admin_set_status');
 check('M5', 'Ya → admin_set_status(closed) untuk sesi yang benar; badge + tombol berubah', sc?.body.p_status === 'closed' && sc?.body.p_session === TEST.id && !!(await waitFor(`[...document.querySelectorAll('button')].some(b => b.textContent === 'Buka lagi voting')`)) && (await q('.admin-flash')) === 'Voting ditutup. Peserta tidak bisa memilih lagi.', JSON.stringify(sc));
+check('M19', 'riwayat admin: "Voting ditutup" muncul di atas', await waitFor(`document.querySelector('.admin-history tbody td:last-child')?.textContent === 'Voting ditutup'`, 3000), JSON.stringify((await table()).hist));
 await shot('03-ditutup');
 
 // Status berubah dari tempat lain (admin lain) → ikut berubah lewat polling
@@ -184,20 +211,28 @@ await typeInto('#reset-confirm', 'wm-posture');
 const d1 = await btnDisabled('Reset ke 0');
 await typeInto('#reset-confirm', 'wm-posture-test');
 const d2 = await btnDisabled('Reset ke 0');
+check('M19b', 'riwayat: simulasi tercatat dengan label pilihan', await waitFor(`document.querySelector('.admin-history tbody td:last-child')?.textContent === 'Simulasi +25 suara ke "Saat badan condong ke belakang"'`, 3000), JSON.stringify((await table()).hist));
 check('M8', 'tombol reset aktif hanya bila slug diketik persis', d0 === true && d1 === true && d2 === false, `${d0} ${d1} ${d2}`);
 await clickText('Reset ke 0');
 await waitFor(`document.querySelector('.admin-total-num').textContent === '0'`, 3500);
 const rs = calls.find((c) => c.fn === 'admin_reset_session');
 check('M9', 'reset → RPC untuk sesi TEST, angka 0, kolom konfirmasi dikosongkan', rs?.body.p_session === TEST.id && (await q('.admin-total-num')) === '0' && (await q('#reset-confirm', 'value')) === '' && (await btnDisabled('Reset ke 0')) === true, JSON.stringify(rs));
+const t3ok = await waitFor(`document.querySelector('.admin-data-info')?.textContent === '0 suara' && document.querySelector('.admin-data tbody td')?.textContent === 'Belum ada suara.' && document.querySelector('.admin-history tbody td:last-child')?.textContent === 'Reset suara ke 0'`, 3500);
+check('M20', 'setelah reset: tabel kosong ("Belum ada suara.") + riwayat "Reset suara ke 0"', t3ok, JSON.stringify(await table()));
 
 // Pindah ke sesi ACARA (open) → reset dikunci, tanpa simulasi
 fake.bungkuk = 7; fake.belakang = 9;
 await evaluate(`[...document.querySelectorAll('.admin-tab')].find(b => b.textContent.includes('Sesi ACARA')).click()`);
 await waitFor(`document.querySelector('.admin-total-num')?.textContent === '16'`);
 check('M10', 'tab Sesi ACARA → URL ?s=wm-posture-live, angka sesi itu, tanpa kartu simulasi', (await evaluate('location.search')) === '?s=wm-posture-live' && !(await evaluate(`!!document.querySelector('#sim-count')`)) && (await counts()) === '7/44% 9/56%*', await counts());
-check('M11', 'sesi ACARA yang terbuka: reset dikunci + penjelasan', (await q('#reset-confirm', 'disabled')) === true && (await q('.admin-card:last-child .wm-hint')) === 'Sesi acara sedang terbuka. Tutup voting dulu sebelum reset.');
+check('M11', 'sesi ACARA yang terbuka: reset dikunci + penjelasan', (await q('#reset-confirm', 'disabled')) === true && (await evaluate(`document.querySelector('#reset-confirm').closest('.admin-card').querySelector('.wm-hint').textContent`)) === 'Sesi acara sedang terbuka. Tutup voting dulu sebelum reset.');
 const gr = calls.filter((c) => c.fn === 'admin_get_results').at(-1);
 check('M12', 'polling admin_get_results memakai sesi yang dipilih', gr?.body.p_session === LIVE.id);
+fake.bungkuk = 150;
+const bigOk = await waitFor(`document.querySelector('.admin-data-info')?.textContent === '159 suara · 100 terbaru' && document.querySelectorAll('.admin-data tbody tr').length === 100`, 4000);
+const lv = calls.filter((c) => c.fn === 'admin_list_votes').at(-1);
+check('M21', 'suara banyak: tabel 100 terbaru + keterangan, untuk sesi yang dipilih', bigOk && lv?.body.p_session === LIVE.id && lv?.body.p_limit === 100, JSON.stringify((await table()).info));
+await shot('04b-tabel-banyak');
 await viewport(390, 844, true);
 await shot('04-acara-hp');
 await viewport(1280, 900);

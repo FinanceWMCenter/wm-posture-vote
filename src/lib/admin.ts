@@ -100,3 +100,108 @@ export function statusAction(status: SessionStatus): StatusAction {
       return { to: 'open', label: 'Buka lagi voting', confirm: 'Buka lagi voting? Peserta yang belum memilih bisa memilih lagi.' };
   }
 }
+
+// ---------- Tabel data (0008, AL-0025) ----------
+
+/** Satu suara di tabel admin. Tanpa kode perangkat (server tidak pernah mengirimnya). */
+export interface VoteRow {
+  vote_no: number;
+  created_at: string;
+  option_key: string;
+  label: string;
+  sort_order: number;
+  is_simulated: boolean;
+}
+
+export interface ActionRow {
+  created_at: string;
+  action: string;
+  payload: Record<string, unknown> | null;
+}
+
+/** Suara terbaru dulu. limit 1..5000 (server menolak di luar itu). */
+export function adminListVotes(pass: string, sessionId: string, limit = 100, offset = 0): Promise<VoteRow[]> {
+  return rpc<VoteRow[]>('admin_list_votes', { p_pass: pass, p_session: sessionId, p_limit: limit, p_offset: offset });
+}
+
+export function adminListActions(pass: string, sessionId: string, limit = 30): Promise<ActionRow[]> {
+  return rpc<ActionRow[]>('admin_list_actions', { p_pass: pass, p_session: sessionId, p_limit: limit });
+}
+
+/** Semua suara satu sesi (untuk CSV), diambil per halaman lalu diurutkan dari yang paling awal. */
+export async function adminAllVotes(pass: string, sessionId: string, pageSize = 5000): Promise<VoteRow[]> {
+  const out: VoteRow[] = [];
+  for (let page = 0; page < 200; page++) {
+    const rows = await adminListVotes(pass, sessionId, pageSize, page * pageSize);
+    out.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+  return out.sort((a, b) => a.vote_no - b.vote_no);
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Waktu lokal perangkat admin, format yang dikenali Excel: 2026-12-18 21:05:09. */
+export function localStamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+/** Waktu untuk tabel di layar: jam saja bila hari ini, selain itu dengan tanggal. */
+export function shortTime(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay ? time : `${d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })} ${time}`;
+}
+
+/** Sel CSV aman: dikutip bila perlu, dan teks yang diawali = + - @ diberi ' (cegah rumus Excel). */
+export function csvCell(v: string | number): string {
+  let s = String(v);
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * CSV untuk Excel (pemisah titik koma + baris `sep=;` agar langsung terbagi kolom di Excel berbahasa
+ * Indonesia maupun Inggris). Urut dari suara paling awal.
+ */
+export function votesToCsv(rows: VoteRow[]): string {
+  const lines = ['sep=;', ['No', 'Waktu', 'Pilihan', 'Label pilihan', 'Jenis'].join(';')];
+  for (const r of [...rows].sort((a, b) => a.vote_no - b.vote_no)) {
+    lines.push(
+      [r.vote_no, localStamp(r.created_at), r.sort_order, r.label, r.is_simulated ? 'Simulasi' : 'Asli'].map(csvCell).join(';'),
+    );
+  }
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export function csvFileName(slug: string, now = new Date()): string {
+  return `suara-${slug}-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.csv`;
+}
+
+/** Teks riwayat admin. `labels`: option_key → label. */
+export function actionText(a: ActionRow, labels: Map<string, string> = new Map()): string {
+  const p = a.payload ?? {};
+  switch (a.action) {
+    case 'set_status': {
+      const st = p.status;
+      if (st === 'open') return 'Voting dibuka';
+      if (st === 'closed') return 'Voting ditutup';
+      if (st === 'draft') return 'Status dikembalikan ke "Belum dibuka"';
+      return 'Status diubah';
+    }
+    case 'reset': {
+      const n = typeof p.deleted === 'number' ? ` (${p.deleted} suara dihapus)` : '';
+      return `Reset suara ke 0${n}${p.by === 'sql-agent' ? ' · lewat sistem' : ''}`;
+    }
+    case 'simulate': {
+      const key = typeof p.option === 'string' ? p.option : '';
+      return `Simulasi +${typeof p.count === 'number' ? p.count : '?'} suara ke "${labels.get(key) ?? key}"`;
+    }
+    default:
+      return a.action;
+  }
+}

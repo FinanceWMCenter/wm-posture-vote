@@ -285,3 +285,80 @@
     color: var(--muted-foreground);
     text-align: center;
 }
+
+/* Tabel data suara & riwayat admin (AL-0025) */
+.admin-wide {
+    grid-column: 1 / -1;
+}
+.admin-data-info {
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.admin-table-wrap {
+    max-height: 22rem;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+.admin-table-short {
+    max-height: 14rem;
+}
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+.admin-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted-foreground);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+.admin-table td {
+    padding: 0.45rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+}
+.admin-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+.admin-table .num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.admin-table tr[data-slot='1'] {
+    --slot: var(--viz-1);
+}
+.admin-table tr[data-slot='2'] {
+    --slot: var(--viz-2);
+}
+.admin-dot {
+    display: inline-block;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+    background: var(--slot, var(--viz-neutral));
+}
+.admin-table .admin-empty {
+    padding: 1rem;
+    color: var(--muted-foreground);
+    text-align: center;
+}
+.admin-history th:first-child {
+    width: 1%;
+}
+/* Layar sempit: cukup "Pilihan 1/2" + titik warna (label lengkap ada di layar lebar & CSV). */
+@media (max-width: 34rem) {
+    .admin-opt-label {
+        display: none;
+    }
+}

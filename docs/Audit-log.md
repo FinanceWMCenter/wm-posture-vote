@@ -108,6 +108,19 @@ Format per entri:
 - Catatan untuk sesi berikutnya:
 ```
 
+### AL-0025 — 2026-12-18 — [FEAT][DB] Admin: tabel data suara + unduh CSV + riwayat admin (migration 0008)
+- Jenis: FEAT + DB (migration baru)
+- Fase/ID rencana: P6 (tambahan dari user: "ada opsi data table nya"). Keputusan: non-tujuan PRD "tidak ada export CSV" dibatalkan atas permintaan user.
+- File disentuh: supabase/migrations/20261218100700_admin_data_tables.sql (baru), supabase/checks/security_tests.sql (tes 20–22), scripts/rls-smoke.mjs (S16), src/lib/admin.ts (+test: VoteRow/ActionRow, adminListVotes/Actions, adminAllVotes, votesToCsv, csvCell, localStamp, shortTime, csvFileName, actionText), src/pages/admin.ts, src/styles/admin.css, scripts/e2e-admin.mjs (mock + M16–M21, M11 tidak lagi bergantung urutan kartu), docs (Schema, RLS-Policies, Migration, PRD F-08b, design-notes, implementation_plan, README), Audit-log
+- Ringkasan:
+  - DB (0008): `admin_list_votes(p_pass, p_session, p_limit, p_offset)` → no urut, waktu, pilihan, label, asli/simulasi (terbaru dulu, limit 1..5000), **tanpa voter_token**; `admin_list_actions(p_pass, p_session, p_limit)` → riwayat buka/tutup/reset/simulasi. Keduanya dijaga passphrase (`fn_admin_check`, delay 1 dtk), EXECUTE anon/authenticated, tanpa public. Tabel `votes`/`admin_actions` tetap tanpa grant & tidak di Realtime.
+  - Admin: kartu **Data suara** (100 terbaru, dimuat ulang otomatis saat jumlah suara berubah, titik warna + "Pilihan 1/2", label disembunyikan di layar < 34rem), tombol **Unduh CSV (Excel)** (semua suara, per halaman 5000, `sep=;` + pemisah `;`, waktu lokal `YYYY-MM-DD HH:MM:SS`, sel aman dari rumus Excel), **Muat ulang tabel**; kartu **Riwayat admin** (30 terakhir).
+  - Fungsi yang sudah ada sebelumnya (dikonfirmasi ke user): Buka/Tutup/Buka lagi voting, hasil live, QR, simulasi, reset.
+- Alasan: permintaan user.
+- Dampak ke fitur lain / risiko regresi: admin saja (+ ±3 KB gzip). Polling hasil tetap 2 dtk; tabel hanya dimuat ulang saat total berubah (1 RPC kecil). Halaman vote/live tidak berubah. Supabase: fungsi dibuat lewat Composio, isi diverifikasi identik dengan file (md5 `prosrc` sama dengan DB lokal; sempat beda 1 baris komentar → dijalankan ulang persis file), ACL `{postgres, anon, authenticated}` tanpa public.
+- Tes dijalankan & hasil: Postgres 18 lokal (0001→0008 + `security_tests.sql`): **22 PASS, 0 FAIL**. Uji fungsional lokal dengan passphrase uji sementara (bukan passphrase asli, tidak di repo): **9/9** (urutan 6..1, paging, isi per pilihan/jenis, sesi tidak tercampur, batas limit/offset, riwayat, kosong setelah reset). Smoke klien nyata **16/16** (S16: kedua RPC menolak passphrase salah, 28000). Unit **90/90**. `typecheck` + `build` lulus. E2E admin lokal **28/28** (M16 tabel + tanpa kolom kode perangkat, M17 auto-update, M18 CSV 11 suara terurut, M19/M19b/M20 riwayat, M21 100 terbaru dari 159, M15 tidak ada RPC admin lolos). Screenshot laptop & HP dicek. E2E vote/live tidak dijalankan ulang (halaman tidak berubah; menghindari suara uji) — R-01..R-10 tidak tersentuh.
+- Bug terkait: tidak ada.
+
 ### AL-0024 — 2026-12-18 — [DATA] Reset sesi test ke 0 setelah uji E2E AL-0022/AL-0023
 - Jenis: DATA (tanpa perubahan kode/skema)
 - Fase/ID rencana: persiapan uji P6/P7

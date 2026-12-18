@@ -10,7 +10,7 @@ Voting sederhana: peserta scan **satu QR**, memilih 1 atau 2 di HP (ilustrasi po
 | Admin | `/admin.html` (jangan dibagikan) | Panitia |
 
 ## Setup
-1. **Supabase**: buat project → jalankan migration `0001`–`0006` (lihat `docs/Migration.md`) → set passphrase admin di SQL editor. (Tidak perlu Anonymous sign-in / rate limit.)
+1. **Supabase**: buat project → jalankan migration `0001`–`0008` (lihat `docs/Migration.md`) → set passphrase admin di SQL editor. (Tidak perlu Anonymous sign-in / rate limit.)
 2. **Env lokal**: salin `.env.example` ke `.env`
    ```
    VITE_SUPABASE_URL=...
@@ -63,6 +63,8 @@ Buka `/admin.html`, masukkan passphrase (hanya disimpan selama tab terbuka; muat
 - **Tab sesi**: Sesi TEST (uji coba) dan Sesi ACARA. Pilihan tab tersimpan di URL (`?s=…`).
 - **Hasil sementara**: jumlah per pilihan, persen, dan total, diperbarui otomatis tiap 2 detik. Hanya di admin; HP peserta dan layar besar hanya menampilkan jumlah orang yang sudah memilih, juga setelah ditutup.
 - **Voting**: Buka / Tutup / Buka lagi (selalu konfirmasi dua langkah). Tautan "Buka layar besar".
+- **Data suara**: tabel 100 suara terbaru (no urut, jam, pilihan, asli/simulasi), ikut ter-update otomatis. **Unduh CSV (Excel)** berisi semua suara sesi itu (pemisah `;`, langsung terbagi kolom di Excel). Tanpa data pribadi/kode perangkat.
+- **Riwayat admin**: 30 aksi terakhir (buka/tutup, reset, simulasi).
 - **QR untuk peserta**: satu QR per sesi; **Unduh QR (PNG)** untuk dicetak, atau **Salin link**.
 - **Simulasi** (sesi test saja): tambah 1–500 suara palsu ke satu pilihan.
 - **Reset suara**: ketik slug sesi untuk konfirmasi. Sesi acara yang sedang terbuka tidak bisa di-reset (tutup dulu). Setelah reset, HP peserta bisa memilih lagi.

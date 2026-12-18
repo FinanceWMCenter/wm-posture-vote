@@ -104,6 +104,12 @@ if (test?.status === 'open') {
 const bad = await rpc('admin_login_check', { p_pass: 'passphrase-salah-smoke' });
 check('S12', 'passphrase admin salah ditolak dengan delay ≥ 0,9 dtk', !bad.ok && bad.json?.code === '28000' && bad.ms >= 900, `status=${bad.status} code=${bad.json?.code} ms=${bad.ms}`);
 
+// S16 tabel data admin (0008) butuh passphrase; kolom kode perangkat tidak pernah ada
+for (const [fn, args] of [['admin_list_votes', { p_limit: 10, p_offset: 0 }], ['admin_list_actions', { p_limit: 10 }]]) {
+  const r = await rpc(fn, { p_pass: `salah-${randomUUID()}`, p_session: test?.id, ...args });
+  check('S16', `${fn} dengan passphrase salah ditolak (28000)`, !r.ok && r.json?.code === '28000', `status=${r.status} code=${r.json?.code}`);
+}
+
 // S13 Realtime tersambung (+ S14/S15 bila --write)
 const client = createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const events = [];

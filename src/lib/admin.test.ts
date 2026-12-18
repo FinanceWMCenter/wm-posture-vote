@@ -1,11 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  actionText,
+  adminAllVotes,
   adminLogin,
   canReset,
+  csvCell,
+  csvFileName,
   classifyAdminError,
   parseSimCount,
   resetConfirmOk,
+  shortTime,
   statusAction,
+  votesToCsv,
+  type VoteRow,
 } from './admin';
 import { ApiError } from './rest';
 
@@ -93,5 +100,61 @@ describe('aturan UI', () => {
     expect(statusAction('draft').to).toBe('open');
     expect(statusAction('open').to).toBe('closed');
     expect(statusAction('closed').to).toBe('open');
+  });
+});
+
+describe('tabel data admin (AL-0025)', () => {
+  const at = (y: number, mo: number, d: number, hh: number, mm: number, ss: number) => new Date(y, mo - 1, d, hh, mm, ss).toISOString();
+  const rows: VoteRow[] = [
+    { vote_no: 2, created_at: at(2026, 12, 18, 21, 5, 9), option_key: 'belakang', label: 'Saat badan condong ke belakang', sort_order: 2, is_simulated: true },
+    { vote_no: 1, created_at: at(2026, 12, 18, 9, 0, 1), option_key: 'bungkuk', label: 'Saat badan membungkuk', sort_order: 1, is_simulated: false },
+  ];
+
+  it('votesToCsv: sep=;, header, urut dari paling awal, waktu lokal, CRLF', () => {
+    expect(votesToCsv(rows)).toBe(
+      'sep=;\r\nNo;Waktu;Pilihan;Label pilihan;Jenis\r\n' +
+        '1;2026-12-18 09:00:01;1;Saat badan membungkuk;Asli\r\n' +
+        '2;2026-12-18 21:05:09;2;Saat badan condong ke belakang;Simulasi\r\n',
+    );
+  });
+  it('votesToCsv: tanpa suara → hanya header', () => {
+    expect(votesToCsv([])).toBe('sep=;\r\nNo;Waktu;Pilihan;Label pilihan;Jenis\r\n');
+  });
+  it('csvCell: kutip ; dan ", cegah rumus Excel', () => {
+    expect(csvCell('a;b')).toBe('"a;b"');
+    expect(csvCell('kata "x"')).toBe('"kata ""x"""');
+    expect(csvCell('=HYPERLINK("x")')).toBe('"\'=HYPERLINK(""x"")"');
+    expect(csvCell('+62')).toBe("'+62");
+    expect(csvCell(-5)).toBe('-5');
+  });
+  it('shortTime: hari ini jam saja, hari lain dengan tanggal', () => {
+    const now = new Date(2026, 11, 18, 22, 0, 0);
+    expect(shortTime(at(2026, 12, 18, 21, 5, 9), now)).toBe('21:05:09');
+    expect(shortTime(at(2026, 12, 17, 8, 0, 0), now)).toMatch(/^17 .+ 08:00:00$/);
+    expect(shortTime('bukan-waktu', now)).toBe('');
+  });
+  it('csvFileName memuat slug + tanggal-jam', () => {
+    expect(csvFileName('wm-posture-live', new Date(2026, 11, 18, 21, 5))).toBe('suara-wm-posture-live-20261218-2105.csv');
+  });
+  it('actionText: buka/tutup, reset (+jumlah, lewat sistem), simulasi dengan label', () => {
+    const labels = new Map([['belakang', 'Saat badan condong ke belakang']]);
+    const a = (action: string, payload: Record<string, unknown> | null) => actionText({ created_at: '', action, payload }, labels);
+    expect(a('set_status', { status: 'open' })).toBe('Voting dibuka');
+    expect(a('set_status', { status: 'closed' })).toBe('Voting ditutup');
+    expect(a('reset', null)).toBe('Reset suara ke 0');
+    expect(a('reset', { by: 'sql-agent', deleted: 22 })).toBe('Reset suara ke 0 (22 suara dihapus) · lewat sistem');
+    expect(a('simulate', { option: 'belakang', count: 25 })).toBe('Simulasi +25 suara ke "Saat badan condong ke belakang"');
+    expect(a('lainnya', null)).toBe('lainnya');
+  });
+  it('adminAllVotes: ambil per halaman sampai habis, urut dari paling awal', async () => {
+    const mk = (n: number): VoteRow => ({ vote_no: n, created_at: '', option_key: 'bungkuk', label: 'x', sort_order: 1, is_simulated: false });
+    const pages = [[mk(5), mk(4)], [mk(3), mk(2)], [mk(1)]];
+    const fn = vi.fn(async () => new Response(JSON.stringify(pages.shift() ?? []), { status: 200 }));
+    vi.stubGlobal('fetch', fn);
+    const all = await adminAllVotes('p', 's', 2);
+    expect(all.map((r) => r.vote_no)).toEqual([1, 2, 3, 4, 5]);
+    expect(fn).toHaveBeenCalledTimes(3);
+    const body = JSON.parse((fn.mock.calls[1] as unknown as [string, RequestInit])[1].body as string);
+    expect(body).toMatchObject({ p_limit: 2, p_offset: 2, p_session: 's' });
   });
 });

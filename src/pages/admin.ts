@@ -1,6 +1,10 @@
 import './common';
 import '../styles/admin.css';
 import {
+  actionText,
+  adminAllVotes,
+  adminListActions,
+  adminListVotes,
   adminLogin,
   adminReset,
   adminResults,
@@ -8,10 +12,14 @@ import {
   adminSimulate,
   canReset,
   classifyAdminError,
+  csvFileName,
   parseSimCount,
   resetConfirmOk,
+  shortTime,
   STATUS_LABEL,
   statusAction,
+  votesToCsv,
+  type VoteRow,
 } from '../lib/admin';
 import { isConfigured } from '../lib/config';
 import { renderQr, voteUrl } from '../lib/qr';
@@ -24,6 +32,9 @@ import type { SessionStatus, SessionWithOptions } from '../lib/types';
 // Passphrase hanya di variabel memori: tidak di localStorage/sessionStorage/URL/log. Muat ulang = masuk lagi.
 
 const POLL_MS = 2000;
+/** Baris tabel data di layar (CSV tetap berisi semua suara). */
+const TABLE_ROWS = 100;
+const HISTORY_ROWS = 30;
 const app = document.getElementById('app') as HTMLElement;
 const BASE = import.meta.env.BASE_URL;
 
@@ -33,6 +44,11 @@ let current: SessionWithOptions | null = null;
 let pollTimer: number | undefined;
 let pollGen = 0;
 let ui: PanelRefs | null = null;
+// Tabel data (AL-0025): dimuat ulang saat jumlah suara berubah.
+let dataTotal = -1;
+let dataLoading = false;
+let dataQueued = false;
+let historyLoading = false;
 
 interface PanelRefs {
   status: HTMLElement;
@@ -45,6 +61,9 @@ interface PanelRefs {
   resetNote: HTMLElement;
   flash: HTMLElement;
   tabBadges: Map<string, HTMLElement>;
+  dataBody: HTMLElement;
+  dataInfo: HTMLElement;
+  historyBody: HTMLElement;
 }
 
 // ---------- Login ----------
@@ -121,6 +140,7 @@ function showDashboard(pick: SessionWithOptions | null) {
   stopPolling();
   current = pick;
   confirming = false;
+  dataTotal = -1;
   if (pick) {
     const url = new URL(location.href);
     url.searchParams.set('s', pick.session.slug);
@@ -164,6 +184,7 @@ function showDashboard(pick: SessionWithOptions | null) {
   const panel = buildPanel(pick, tabBadges);
   app.replaceChildren(header, tabs, panel);
   void poll();
+  void loadHistory();
 }
 
 function buildPanel(s: SessionWithOptions, tabBadges: Map<string, HTMLElement>): HTMLElement {
@@ -285,7 +306,49 @@ function buildPanel(s: SessionWithOptions, tabBadges: Map<string, HTMLElement>):
     h('div', { class: 'admin-actions' }, dlBtn, copyBtn),
   );
 
-  const cards: HTMLElement[] = [resultsCard, controlCard, qrCard];
+  // Tabel data suara (AL-0025): 100 terbaru di layar, CSV berisi semua. Tanpa kode perangkat.
+  const th = (t: string) => h('th', { scope: 'col' }, t);
+  const dataBody = h('tbody', {});
+  const dataInfo = h('span', { class: 'admin-data-info' }, 'Memuat…');
+  const csvBtn = h('button', { class: 'wm-btn wm-btn-primary', type: 'button' }, 'Unduh CSV (Excel)');
+  csvBtn.addEventListener('click', () => void downloadCsv(csvBtn, sess.slug, sess.id));
+  const reloadBtn = h('button', { class: 'wm-btn wm-btn-outline', type: 'button' }, 'Muat ulang tabel');
+  reloadBtn.addEventListener('click', () => {
+    void loadVotes();
+    void loadHistory();
+  });
+  const dataCard = h(
+    'section',
+    { class: 'wm-card admin-card admin-wide admin-data' },
+    h('div', { class: 'admin-card-head' }, h('h2', { class: 'wm-card-title' }, 'Data suara'), dataInfo),
+    h(
+      'div',
+      { class: 'admin-table-wrap' },
+      h('table', { class: 'admin-table' }, h('thead', {}, h('tr', {}, th('No'), th('Waktu'), th('Pilihan'), th('Jenis'))), dataBody),
+    ),
+    h('div', { class: 'admin-actions' }, csvBtn, reloadBtn),
+    h(
+      'p',
+      { class: 'wm-hint' },
+      `Tabel menampilkan ${TABLE_ROWS} suara terbaru dan diperbarui otomatis. CSV berisi semua suara sesi ini dan bisa dibuka di Excel. Tidak ada data pribadi atau kode perangkat.`,
+    ),
+  );
+
+  // Riwayat aksi admin (AL-0025)
+  const historyBody = h('tbody', {});
+  const historyCard = h(
+    'section',
+    { class: 'wm-card admin-card admin-wide admin-history' },
+    h('h2', { class: 'wm-card-title' }, 'Riwayat admin'),
+    h(
+      'div',
+      { class: 'admin-table-wrap admin-table-short' },
+      h('table', { class: 'admin-table' }, h('thead', {}, h('tr', {}, th('Waktu'), th('Aksi'))), historyBody),
+    ),
+    h('p', { class: 'wm-hint' }, `${HISTORY_ROWS} aksi terakhir di sesi ini: buka/tutup voting, reset, simulasi.`),
+  );
+
+  const cards: HTMLElement[] = [resultsCard, controlCard, dataCard, qrCard];
 
   // Simulasi (sesi test saja; server juga menolak sesi lain)
   if (sess.is_test) {
@@ -323,9 +386,9 @@ function buildPanel(s: SessionWithOptions, tabBadges: Map<string, HTMLElement>):
       ),
     );
   }
-  cards.push(resetCard);
+  cards.push(resetCard, historyCard);
 
-  ui = { status, total, rows, updated, statusBox, resetBtn, resetInput, resetNote, flash, tabBadges };
+  ui = { status, total, rows, updated, statusBox, resetBtn, resetInput, resetNote, flash, tabBadges, dataBody, dataInfo, historyBody };
   renderStatus(sess.status);
   return h(
     'main',
@@ -432,6 +495,113 @@ async function runAction(btn: HTMLButtonElement, busyText: string, fn: () => Pro
     refreshResetButton();
   }
   void poll();
+  void loadHistory();
+}
+
+// ---------- Tabel data & riwayat (AL-0025) ----------
+
+function renderVotes(rows: VoteRow[]) {
+  if (!ui) return;
+  const now = new Date();
+  const total = rows[0]?.vote_no ?? 0;
+  ui.dataBody.replaceChildren(
+    ...(rows.length
+      ? rows.map((r) =>
+          h(
+            'tr',
+            { 'data-slot': String(r.sort_order) },
+            h('td', { class: 'num' }, String(r.vote_no)),
+            h('td', { class: 'num' }, shortTime(r.created_at, now)),
+            h('td', {}, h('span', { class: 'admin-dot', 'aria-hidden': 'true' }), `Pilihan ${r.sort_order}`, h('span', { class: 'admin-opt-label' }, ` · ${r.label}`)),
+            h('td', {}, r.is_simulated ? 'Simulasi' : 'Asli'),
+          ),
+        )
+      : [h('tr', {}, h('td', { class: 'admin-empty', colspan: '4' }, 'Belum ada suara.'))]),
+  );
+  const n = total.toLocaleString('id-ID');
+  ui.dataInfo.textContent = total > rows.length ? `${n} suara · ${rows.length} terbaru` : `${n} suara`;
+}
+
+async function loadVotes() {
+  if (!pass || !current || !ui) return;
+  if (dataLoading) {
+    dataQueued = true;
+    return;
+  }
+  dataLoading = true;
+  const ref = ui;
+  try {
+    const rows = await adminListVotes(pass, current.session.id, TABLE_ROWS, 0);
+    if (ui !== ref) return;
+    dataTotal = rows[0]?.vote_no ?? 0;
+    renderVotes(rows);
+  } catch (e) {
+    if (ui !== ref) return;
+    const err = classifyAdminError(e);
+    if (err.kind === 'unauthorized') {
+      showLogin('Passphrase tidak berlaku lagi. Masuk lagi.');
+      return;
+    }
+    dataTotal = -1; // polling berikutnya mencoba lagi
+    ref.dataInfo.textContent = 'Gagal memuat tabel, mencoba lagi…';
+  } finally {
+    dataLoading = false;
+    if (dataQueued) {
+      dataQueued = false;
+      void loadVotes();
+    }
+  }
+}
+
+async function loadHistory() {
+  if (!pass || !current || !ui || historyLoading) return;
+  historyLoading = true;
+  const ref = ui;
+  const labels = new Map(current.options.map((o) => [o.key, o.label]));
+  try {
+    const rows = await adminListActions(pass, current.session.id, HISTORY_ROWS);
+    if (ui !== ref) return;
+    const now = new Date();
+    ref.historyBody.replaceChildren(
+      ...(rows.length
+        ? rows.map((a) => h('tr', {}, h('td', { class: 'num' }, shortTime(a.created_at, now)), h('td', {}, actionText(a, labels))))
+        : [h('tr', {}, h('td', { class: 'admin-empty', colspan: '2' }, 'Belum ada aksi.'))]),
+    );
+  } catch (e) {
+    if (ui !== ref) return;
+    if (classifyAdminError(e).kind === 'unauthorized') showLogin('Passphrase tidak berlaku lagi. Masuk lagi.');
+  } finally {
+    historyLoading = false;
+  }
+}
+
+async function downloadCsv(btn: HTMLButtonElement, slug: string, sessionId: string) {
+  if (!pass || btn.dataset.busy) return;
+  const label = btn.textContent;
+  btn.dataset.busy = '1';
+  btn.disabled = true;
+  btn.textContent = 'Menyiapkan…';
+  try {
+    const rows = await adminAllVotes(pass, sessionId);
+    const url = URL.createObjectURL(new Blob([votesToCsv(rows)], { type: 'text/csv;charset=utf-8' }));
+    const a = h('a', { href: url, download: csvFileName(slug) });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setFlash(`CSV diunduh: ${rows.length.toLocaleString('id-ID')} suara.`);
+  } catch (e) {
+    const err = classifyAdminError(e);
+    if (err.kind === 'unauthorized') {
+      showLogin('Passphrase tidak berlaku lagi. Masuk lagi.');
+      return;
+    }
+    setFlash(`Gagal mengunduh CSV. ${err.message}`, true);
+  } finally {
+    delete btn.dataset.busy;
+    btn.disabled = false;
+    btn.textContent = label;
+  }
 }
 
 // ---------- Polling angka admin ----------
@@ -463,7 +633,11 @@ async function poll() {
       r.row.classList.toggle('is-lead', sh.key === lead);
     }
     ui.total.textContent = sum.toLocaleString('id-ID');
-    if (live && live.status !== sess.status) renderStatus(live.status);
+    if (sum !== dataTotal) void loadVotes();
+    if (live && live.status !== sess.status) {
+      renderStatus(live.status);
+      void loadHistory();
+    }
     ui.updated.textContent = `Diperbarui otomatis · ${new Date().toLocaleTimeString('id-ID')}`;
     ui.updated.classList.remove('is-error');
   } catch (e) {

@@ -1,7 +1,7 @@
 -- Tes keamanan & perilaku RPC (RLS-Policies.md §5) — WM Posture Vote.
 -- Jalankan SEKALIGUS sebagai satu skrip di Supabase SQL Editor (atau psql). Semua perubahan di-ROLLBACK.
 -- Hasil: skrip SELALU berakhir dengan satu pesan error berisi ringkasan, mis.
---   "HASIL TES KEAMANAN: 19 PASS, 0 FAIL"  → lulus
+--   "HASIL TES KEAMANAN: 22 PASS, 0 FAIL"  → lulus
 --   "HASIL TES KEAMANAN: 17 PASS, 2 FAIL → gagal: 01 06" → tidak lulus
 -- Error itu disengaja agar semua data uji dibatalkan. Detail per tes muncul sebagai NOTICE/WARNING di psql.
 -- Tidak menyentuh passphrase admin. Butuh seed 0004 (wm-posture-test & wm-posture-live).
@@ -153,6 +153,21 @@ begin
   exception when sqlstate '28000' then
     raise notice 'PASS 15: simulasi butuh passphrase'; v_pass := v_pass + 1;
   end;
+  -- 20–21. tabel data admin (0008) butuh passphrase
+  begin
+    perform public.admin_list_votes('passphrase-salah',
+      (select id from public.vote_sessions where slug = 'wm-posture-test'), 100, 0);
+    raise warning 'FAIL 20: daftar suara tanpa passphrase benar'; v_fail := v_fail + 1; v_failed := v_failed || ' 20';
+  exception when sqlstate '28000' then
+    raise notice 'PASS 20: admin_list_votes butuh passphrase'; v_pass := v_pass + 1;
+  end;
+  begin
+    perform public.admin_list_actions('passphrase-salah',
+      (select id from public.vote_sessions where slug = 'wm-posture-test'), 50);
+    raise warning 'FAIL 21: riwayat admin tanpa passphrase benar'; v_fail := v_fail + 1; v_failed := v_failed || ' 21';
+  exception when sqlstate '28000' then
+    raise notice 'PASS 21: admin_list_actions butuh passphrase'; v_pass := v_pass + 1;
+  end;
 
   reset role;
 
@@ -197,8 +212,16 @@ begin
     raise warning 'FAIL 19: publication Realtime tidak sesuai'; v_fail := v_fail + 1; v_failed := v_failed || ' 19';
   end if;
 
+  -- 22. daftar suara admin tidak pernah mengeluarkan kode perangkat (voter_token)
+  if pg_get_function_result('public.admin_list_votes(text,uuid,int,int)'::regprocedure) not ilike '%voter_token%'
+     and pg_get_function_result('public.admin_list_votes(text,uuid,int,int)'::regprocedure) not ilike '%token%' then
+    raise notice 'PASS 22: admin_list_votes tanpa voter_token'; v_pass := v_pass + 1;
+  else
+    raise warning 'FAIL 22: admin_list_votes mengeluarkan token'; v_fail := v_fail + 1; v_failed := v_failed || ' 22';
+  end if;
+
   -- Ringkasan SELALU berupa error: (1) pasti tampil di SQL Editor Supabase yang tidak menampilkan NOTICE,
-  -- (2) membatalkan semua data uji. Lulus = pesan "19 PASS, 0 FAIL".
+  -- (2) membatalkan semua data uji. Lulus = pesan "22 PASS, 0 FAIL".
   raise exception 'HASIL TES KEAMANAN: % PASS, % FAIL%. (Ditampilkan sebagai error dengan sengaja agar semua data uji dibatalkan.)',
     v_pass, v_fail, case when v_fail > 0 then ' → gagal:' || v_failed else '' end;
 end $$;

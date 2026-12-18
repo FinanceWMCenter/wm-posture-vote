@@ -24,7 +24,7 @@ Opsi voting:
 - Tidak ada ganti pilihan setelah suara terkirim.
 - Tidak ada jadwal buka/tutup otomatis; semua manual oleh admin.
 - Tidak ada reveal hasil di layar publik (AL-0019); hasil diumumkan panitia dari halaman admin.
-- Tidak ada export CSV (cukup lihat angka di admin / screenshot).
+- ~~Tidak ada export CSV~~ — dibatalkan: user meminta tabel data + CSV di admin (AL-0025).
 - Tidak ada figur 3D (ilustrasi 2D, AL-0002).
 
 ## 4. Pengguna
@@ -32,7 +32,7 @@ Opsi voting:
 |---|---|---|
 | Peserta | `vote.html?s=<slug>` via satu QR (mobile) | Lihat 2 pilihan beranimasi, pilih, kirim, lihat jumlah pemilih |
 | Penonton layar | `live.html?s=<slug>` (proyektor/TV, opsional) | Pertanyaan, 2 pilihan beranimasi, jumlah orang yang sudah memilih |
-| Panitia/Admin | `admin.html` (URL tidak dipublikasikan + passphrase) | Hasil per pilihan (live), buka/tutup, reset, simulasi (test), unduh QR |
+| Panitia/Admin | `admin.html` (URL tidak dipublikasikan + passphrase) | Hasil per pilihan (live), buka/tutup, tabel data suara + unduh CSV, riwayat admin, reset, simulasi (test), unduh QR |
 
 ## 5. User Flow
 **Peserta**
@@ -53,7 +53,7 @@ Di balik layar (tak terlihat peserta): browser menyimpan **kode perangkat acak**
 | `closed` | "Voting ditutup" + "Terima kasih!" + jumlah akhir + "Hasil akan diumumkan oleh panitia" |
 Kiri/kanan: label pilihan + figur beranimasi (keduanya selalu bergerak; tidak ada pemenang di layar).
 
-**Admin**: masuk passphrase → pilih sesi (TEST/ACARA) → lihat **hasil per pilihan (diperbarui otomatis)** → **Buka voting** / **Tutup voting** → unduh/salin **QR untuk peserta** → simulasi (hanya sesi test) → reset (konfirmasi ketik slug).
+**Admin**: masuk passphrase → pilih sesi (TEST/ACARA) → lihat **hasil per pilihan (diperbarui otomatis)** → **Buka voting** / **Tutup voting** → unduh/salin **QR untuk peserta** → lihat **tabel data suara** / **unduh CSV** / riwayat admin → simulasi (hanya sesi test) → reset (konfirmasi ketik slug).
 
 **Hari-H (ringkas)**: H-1 uji di sesi test (QR test, simulasi + ≥ 6 HP, tutup, cek angka admin, reset) → cetak QR sesi acara → hari-H (opsional) layar besar `live.html?s=wm-posture-live` → admin Buka → peserta vote → admin Tutup → panitia umumkan hasil dari admin.
 
@@ -68,6 +68,7 @@ Kiri/kanan: label pilihan + figur beranimasi (keduanya selalu bergerak; tidak ad
 | F-06 | Ilustrasi postur 2D (SVG) per opsi dengan animasi pose (HP + layar besar) | Must |
 | F-07 | Mode test: sesi `is_test`, simulasi vote, reset | Must |
 | F-08 | Admin: hasil live, buka/tutup, reset, QR, passphrase | Must |
+| F-08b | Admin: tabel data suara (no urut, waktu, pilihan, asli/simulasi; 100 terbaru, auto-update), unduh CSV semua suara, riwayat aksi admin. Tanpa kode perangkat/data pribadi (AL-0025) | Must |
 | F-09 | Pakai Design Kit lokal (warna, font, logo) | Must |
 
 ## 7. Spesifikasi Layar Besar (16:9, juga tahan 4:3 dan 21:9)

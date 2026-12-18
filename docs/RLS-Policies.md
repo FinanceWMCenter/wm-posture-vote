@@ -9,9 +9,9 @@ Catatan peran: aplikasi **tidak memakai login apa pun**; semua klien (HP peserta
 |---|---|---|
 | vote_sessions | SELECT (+Realtime) | via RPC `admin_set_status` |
 | vote_options | SELECT | via migration |
-| votes | ✗ (tidak ada grant) | via RPC (reset/simulate/admin_get_results) |
+| votes | ✗ (tidak ada grant) | via RPC (reset/simulate/admin_get_results/admin_list_votes — tanpa voter_token) |
 | admin_config | ✗ | SQL editor saja |
-| admin_actions | ✗ | dashboard saja |
+| admin_actions | ✗ | baca via RPC `admin_list_actions` (0008); tulis hanya oleh RPC admin |
 | `cast_vote` | EXECUTE | — |
 | `get_results` | ✗ (dicabut 0007: hasil hanya untuk admin) | — |
 | `admin_*` (RPC) | EXECUTE (dijaga passphrase) | — |
@@ -69,10 +69,12 @@ Skrip resmi: **`supabase/checks/security_tests.sql`**. Tempel seluruh isinya di 
 | 14–15 | passphrase salah → 28000 dengan delay ≥ 0,9 dtk; simulasi butuh passphrase |
 | 16–18 | setelah `closed`: `get_results` **tetap** ditolak untuk anon (0007); token baru ditolak; pemilih lama tetap "sudah memilih" |
 | 19 | publication Realtime hanya `vote_sessions` |
+| 20–21 | `admin_list_votes` / `admin_list_actions` (0008) dengan passphrase salah → 28000 |
+| 22 | hasil `admin_list_votes` tidak memuat kolom token/kode perangkat |
 
 Skrip ini sudah diuji-mutasi (AL-0004): celah buatan (votes terbaca, fn_admin_check terbuka, get_results bocor saat open, votes di Realtime, anon boleh update sesi) semuanya menghasilkan FAIL.
 
-Fungsi admin dengan passphrase benar (simulasi, reset, admin_get_results) diuji lewat UI admin di P6 dan saat persiapan H-1; tidak di skrip ini agar passphrase tidak pernah ditulis ke file.
+Fungsi admin dengan passphrase benar (simulasi, reset, admin_get_results, admin_list_votes/actions) diuji di Postgres lokal dengan passphrase uji sementara (AL-0025) dan lewat UI admin di P6 dan saat persiapan H-1; tidak di skrip ini agar passphrase tidak pernah ditulis ke file.
 
 Tes juga dari klien nyata (anon key) lewat `scripts/rls-smoke.mjs` (fase P2).
 

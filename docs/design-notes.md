@@ -49,6 +49,7 @@ Tumpukan font bawaan perangkat (`--font-sans`), sama dengan sistem asli. Instrum
 - Bar hasil memakai slot opsi yang sama dengan layar live: opsi 1 `--viz-1`, opsi 2 `--viz-2`, latar bar `--viz-grid`. Opsi unggul ditandai teks " · unggul" (bukan warna saja).
 - Tombol "Tutup voting" oranye (`wm-btn-orange`, teks navy sesuai aturan kit) karena aksi utama saat acara; reset `wm-btn-danger`.
 - Tab sesi aktif: garis bawah oranye (pola `wm-card-brand`). Grid kartu `auto-fit` (2 kolom di laptop, 1 kolom di HP).
+- **Tabel data & riwayat (AL-0025)**: kartu lebar penuh (`.admin-wide`), tabel di wadah bergulir dengan header lengket, angka `tabular-nums`, titik warna slot + teks "Pilihan 1/2" (warna tidak sendirian). Di layar < 34rem label pilihan disembunyikan (tetap di CSV & layar lebar). Urutan kartu: Hasil, Voting, **Data suara**, QR, (Simulasi), Reset, **Riwayat admin**.
 
 ## Halaman vote (HP, AL-0019)
 - Dua **kartu pilihan berfigur** berdampingan (satu kolom bila layar < ±330 px): garis atas warna slot, eyebrow "Pilihan 1/2" warna slot, figur beranimasi, label tebal.
